@@ -13,7 +13,7 @@ class Apps(private val context: Context) {
     @Volatile private var loading = false
 
     private val arabic = mapOf(
-        "واتساب" to "whatsapp", "واتس" to "whatsapp", "الواتس" to "whatsapp", "الواتساب" to "whatsapp",
+        "واتس اب" to "whatsapp", "واتساب" to "whatsapp", "واتس" to "whatsapp", "الواتس" to "whatsapp", "الواتساب" to "whatsapp",
         "يوتيوب" to "youtube", "اليوتيوب" to "youtube", "يوتيوب ميوزك" to "yt music", "youtube music" to "yt music",
         "انستغرام" to "instagram", "انستقرام" to "instagram",
         "انستا" to "instagram", "الانستا" to "instagram", "كروم" to "chrome", "جوجل كروم" to "chrome",
@@ -84,6 +84,15 @@ class Apps(private val context: Context) {
     /** Returns all distinct installed launcher app labels (sorted) for LLM fallback when a query has no direct match. */
     fun allLabels(limit: Int = 80): List<String> =
         list().map { it.second }.distinct().sorted().take(limit)
+
+    /** Exact, unambiguous launch target for a local-first command. No fuzzy substring guessing. */
+    fun findExact(name: String): ComponentName? {
+        val cleaned = BilingualAppMatch.stripWrappers(Words.norm(name))
+        if (cleaned.isBlank()) return null
+        val q = arabic[cleaned] ?: cleaned
+        val variants = setOf(cleaned, q).map { it.replace(" ", "") }.toSet()
+        return list().filter { it.first.replace(" ", "") in variants }.map { it.third }.distinct().singleOrNull()
+    }
 
     fun find(name: String): ComponentName? {
         val cleaned = BilingualAppMatch.stripWrappers(Words.norm(name))
@@ -197,7 +206,7 @@ object Instant {
         for (p in listOf("clear", "clear drawings", "امسح الرسم", "شيل الرسم")) put(p, "clear")
     }
     private val repeat = setOf("again", "more", "a little more", "keep going", "كمان", "كمان مره", "زيد", "كمان شوي", "بعد")
-    private val openPrefix = Regex("^(?:open|launch|start|افتح|افتحلي|افتح لي|شغل|شغللي|فوت على|روح على|ادخل على)\\s+(.+)$")
+    private val openPrefix = Regex("^(?:open|launch|start|افتح|افتحلي|افتح لي|فتحلي|شغل|شغللي|فوت على|روح على|روح ل|روح الى|ادخل على|دش على)\\s+(.+)$")
 
     private val leading = Regex("^(?:open|launch|go to|افتح|افتحلي|شغل|فوت على|روح على|ادخل على)\\s+(.+?)\\s+(?:and then|and|then|و بعدين|وبعدين|بعدين|و)\\s+.+$")
     private val leadingWa = Regex("^(?:افتح|افتحلي|شغل|فوت على|روح على|ادخل على)\\s+(\\S+(?:\\s\\S+)??)\\s+و\\S+.*$")
@@ -214,13 +223,17 @@ object Instant {
     }
 
     /** Returns command lines, or null when the request needs the model. */
-    fun match(text: String, lastScroll: String?, apps: Apps): List<String>? {
+    fun match(text: String, lastScroll: String?, apps: Apps, strictOpen: Boolean = false): List<String>? {
         val t = Words.norm(text)
         phrases[t]?.let { return listOf(it) }
         if (t in repeat && lastScroll != null) return listOf(lastScroll)
         openPrefix.matchEntire(t)?.let { m ->
             val name = BilingualAppMatch.stripWrappers(m.groupValues[1])
-            if (name.split(' ').size <= 4 && apps.find(name) != null) return listOf("open ${Observation.quote(name)}")
+            if (name.split(' ').size <= 4) {
+                val target = if (strictOpen) apps.findExact(name) else apps.find(name)
+                // Use the exact launcher label/package target in strict mode; the Executor resolves the label as usual.
+                if (target != null) return listOf("open ${Observation.quote(name)}")
+            }
         }
         return null
     }

@@ -109,6 +109,7 @@ object OpenRouterCatalog {
         OpenRouterModelInfo("deepseek/deepseek-v4.1-flash-1214", "DeepSeek V4.1 Flash", true, "", 0),
         OpenRouterModelInfo("google/gemini-2.5-flash", "Gemini 2.5 Flash", true, "", 0),
         OpenRouterModelInfo("openai/gpt-4o-mini", "GPT-4o Mini", true, "", 0),
+        OpenRouterModelInfo("openai/gpt-6-sol", "GPT-6 Sol", true, "", 0),
         OpenRouterModelInfo("anthropic/claude-sonnet-4", "Claude Sonnet 4", true, "", 0),
         OpenRouterModelInfo("qwen/qwen2.5-vl-72b-instruct", "Qwen 2.5 VL 72B", true, "", 0),
         OpenRouterModelInfo("meta-llama/llama-4-maverick", "Llama 4 Maverick", true, "", 0),

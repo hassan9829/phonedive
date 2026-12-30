@@ -727,7 +727,7 @@ class Executor(private val svc: AgentService) {
     }
 
     private suspend fun open(name: String, thenTapLabel: String? = null): Outcome {
-        val component = svc.apps.find(name) ?: run {
+        val component = (svc.apps.findExact(name) ?: svc.apps.find(name)) ?: run {
             val suggestions = svc.apps.search(name, limit = 6)
             val hint = if (suggestions.isNotEmpty())
                 " Closest installed apps: ${suggestions.joinToString(", ")}. Call open with one of those exact names or use list_apps."

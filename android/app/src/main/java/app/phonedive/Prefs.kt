@@ -38,6 +38,13 @@ class Prefs(context: Context) {
         get() = str("backup_provider", "off")
         set(v) = put("backup_provider", v)
 
+    /** Local-first mode uses Android speech and system TTS; only complex requests reach an explicitly chosen planner. */
+    var economyMode: Boolean get() = bool("economy_mode", false); set(v) = put("economy_mode", v)
+    var economyProvider: String get() = str("economy_provider", "selected"); set(v) = put("economy_provider", v)
+    val economyPlannerProvider: String? get() = HybridRouting.plannerProvider(provider, economyProvider)
+    val effectivePlannerProvider: String get() = if (economyMode) economyPlannerProvider ?: "local" else provider
+    val canStartSession: Boolean get() = economyMode || hasActiveCredentials
+
     // ---- Models per provider ----
     var geminiLiveReasoning: String get() = str("gemini_live_reasoning", "MINIMAL"); set(v) = put("gemini_live_reasoning", v)
     var geminiLiveModel: String get() = str("gemini_live_model", "gemini-live-1"); set(v) = put("gemini_live_model", v)

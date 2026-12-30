@@ -24,13 +24,13 @@ object QuickCommandMatcher {
     private val exact: Map<QuickCommand, Set<String>> = mapOf(
         QuickCommand.Stop to setOf(
             "stop", "stop it", "stop stop", "cancel", "never mind", "nevermind", "abort",
-            "وقف", "اوقف", "الغي", "كنسل", "خلاص", "ستوب",
+            "وقف", "اوقف", "الغي", "كنسل", "خلاص", "ستوب", "وكف", "وگف", "بعد لا تكمل",
         ),
         QuickCommand.Wait to setOf(
             "wait", "wait a sec", "wait a second", "wait a minute", "wait a moment",
             "hold on", "hold on a sec", "hold on a second", "one second", "one sec",
             "hang on", "pause", "pause it", "give me a second",
-            "استنى", "انتظر", "استني", "لحظه", "ثواني", "ثانيه", "توقف مؤقت",
+            "استنى", "انتظر", "استني", "لحظه", "ثواني", "ثانيه", "توقف مؤقت", "انتظر شويه", "صبر شويه",
         ),
         QuickCommand.Resume to setOf(
             "go on", "carry on", "continue", "keep going", "go ahead", "resume",
@@ -47,25 +47,25 @@ object QuickCommandMatcher {
         ),
         QuickCommand.Home to setOf(
             "home", "go home", "home screen", "go to home", "go to home screen",
-            "الرئيسيه", "الشاشه الرئيسيه", "ارجع للرئيسيه", "روح للرئيسيه",
+            "الرئيسيه", "الشاشه الرئيسيه", "ارجع للرئيسيه", "روح للرئيسيه", "رجعني للواجهه", "روح للواجهه",
         ),
         QuickCommand.Back to setOf(
             "back", "go back", "previous", "return",
-            "رجوع", "ارجع", "للخلف",
+            "رجوع", "ارجع", "للخلف", "ارجع ورا", "رجعني ورا",
         ),
         QuickCommand.ScrollDown to setOf(
             "scroll down", "swipe down", "page down", "down",
-            "انزل", "انزل لتحت", "مرر لتحت", "لتحت",
+            "انزل", "انزل لتحت", "مرر لتحت", "لتحت", "نزل جوه", "انزل جوه", "نزل شويه",
         ),
         QuickCommand.ScrollUp to setOf(
             "scroll up", "swipe up", "page up", "up",
-            "اطلع", "اطلع لفوق", "مرر لفوق", "لفوق",
+            "اطلع", "اطلع لفوق", "مرر لفوق", "لفوق", "صعد فوك", "اطلع فوك", "صعد شويه",
         ),
         QuickCommand.CloseApp to setOf(
             "close it", "close this", "close this app", "close the app", "close app",
             "close that", "close that app", "exit", "exit the app", "exit this app",
             "quit", "quit the app", "quit this app",
-            "سكر التطبيق", "سكره", "سكر هذا التطبيق", "اغلق التطبيق", "اقفل التطبيق",
+            "سكر التطبيق", "سكره", "سكر هذا التطبيق", "اغلق التطبيق", "اقفل التطبيق", "سد التطبيق", "سد هذا التطبيق",
         ),
         QuickCommand.CloseAll to setOf(
             "close everything", "close all", "close all apps", "close all the apps",
@@ -76,7 +76,7 @@ object QuickCommandMatcher {
         QuickCommand.Status to setOf(
             "what are you doing", "what did you do", "what did you search for",
             "whats happening", "what is happening", "status", "where are you",
-            "شو بتعمل", "شو عملت", "ماذا تفعل", "وين وصلت",
+            "شو بتعمل", "شو عملت", "ماذا تفعل", "وين وصلت", "شنو دتسوي", "شنو تسوي",
         ),
     )
 

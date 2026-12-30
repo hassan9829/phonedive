@@ -85,7 +85,7 @@ class Agent(private val svc: AgentService) {
 
     val busy get() = taskRunning && taskJob?.isActive == true
     val waiting get() = reply != null
-    var userArabic = svc.prefs.languageMode == "ar"
+    var userArabic = VoiceLanguages.iso639Code(svc.prefs.languageMode) == "ar"
         private set
     private val uiRes get() = Strings.of(svc, prefs)
 
@@ -96,6 +96,7 @@ class Agent(private val svc: AgentService) {
     // ---- Live Session Lifecycle (Gemini Live + OpenAI Realtime) ----
 
     fun startLiveIfSelected(): Boolean {
+        if (prefs.economyMode) return false
         val isSkydive = prefs.provider == "skydive"
         val isGemini = prefs.provider == "gemini_live"
         val isOpenAI = prefs.provider == "openai_realtime"
@@ -137,7 +138,12 @@ class Agent(private val svc: AgentService) {
                 onState = onStateCb,
                 onAgentTranscript = onAgentCb,
                 onError = onErrCb,
-                onSessionEnded = { notice -> main.post { if (svc.sessionOn) svc.endSession("skydive ended", notice) } },
+                onSessionEnded = { notice -> main.post {
+                    if (svc.sessionOn) {
+                        val quota = AgentService.lastFault?.let { it.provider == "Skydive" && it.code == 65 } == true
+                        svc.endSession("skydive ended", if (quota) uiRes.getString(R.string.hybrid_quota_notice) else notice)
+                    }
+                } },
             ).also { it.start() }
             return true
         }
@@ -210,7 +216,7 @@ class Agent(private val svc: AgentService) {
 
     fun onSpeechStart() {
         if (!busy && reply == null) svc.overlay.state(AgentState.HEARING)
-        if (!busy && reply == null && prefetch == null) prefetch = scope.async { look(null, 1) }
+        if (!prefs.economyMode && !busy && reply == null && prefetch == null) prefetch = scope.async { look(null, 1) }
     }
 
     fun onSpeech(raw: String, final: Boolean, nearField: Boolean) {
@@ -223,7 +229,7 @@ class Agent(private val svc: AgentService) {
         svc.overlay.userText(text)
         if (!final) {
             // A task starts on the final text only. Partial text changes while the user speaks.
-            if (reply == null && !busy && nearField) earlyOpen(text)
+            if (!prefs.economyMode && reply == null && !busy && nearField) earlyOpen(text)
             return
         }
         earlyOpenName = null
@@ -332,7 +338,7 @@ class Agent(private val svc: AgentService) {
     /** Main entry point for spoken, typed, assistant, widget, and text-selection requests. */
     fun handle(text: String) {
         if (!svc.sessionOn) return
-        userArabic = when (prefs.languageMode) {
+        userArabic = when (VoiceLanguages.iso639Code(prefs.languageMode)) {
             "ar" -> true
             "en" -> false
             else -> Words.hasArabic(text)
@@ -364,7 +370,7 @@ class Agent(private val svc: AgentService) {
         }
 
         // 2. Zero-LLM 0.1s OS shortcuts ("back", "scroll down", "open WhatsApp").
-        Instant.match(trimmed, lastScroll, svc.apps)?.let { lines ->
+        Instant.match(trimmed, lastScroll, svc.apps, strictOpen = prefs.economyMode)?.let { lines ->
             runInstant(lines)
             // "Back" and "scroll" are not worth a place in the memory. An opened app is: the next request can refer to it.
             if (lines.any { it.startsWith("open") }) conversation.record(ConversationTurn(trimmed, "", lines.joinToString("; ")))
@@ -392,7 +398,7 @@ class Agent(private val svc: AgentService) {
         }
 
         // 5. Full Multi-Action Streaming AI Task.
-        startTask(trimmed, Instant.leadingOpen(trimmed, svc.apps))
+        startTask(trimmed, if (prefs.economyMode) null else Instant.leadingOpen(trimmed, svc.apps))
     }
 
     private fun showLocalAnswer(ans: String) {
@@ -506,6 +512,8 @@ class Agent(private val svc: AgentService) {
     }
 
     fun warm() {
+        // Do not spend any model calls before a complex request actually arrives.
+        if (prefs.economyMode) { planner = null; return }
         planner = makePlanner()
         scope.launch(Dispatchers.IO) { planner?.warm(Prompt.systemPrompt(prefs.provider, prefs.languageMode, prefs.yoloMode)) }
     }
@@ -668,6 +676,8 @@ class Agent(private val svc: AgentService) {
     }
 
     private fun makePlanner(): Planner? {
+        // Explicit fallback only in economy mode: no hidden automatic provider switching.
+        if (prefs.economyMode) return prefs.economyPlannerProvider?.let(::makeSinglePlanner)
         val primary = makeSinglePlanner(prefs.provider) ?: return null
         val backups = ArrayList<Planner>()
         // 1. OpenRouter model-level backup (instant failover to second OpenRouter model on the same key)
@@ -809,14 +819,17 @@ class Agent(private val svc: AgentService) {
 
     private fun startTask(text: String, openFirst: String? = null) {
         val p = makePlanner() ?: run {
-            val hint = when (prefs.provider) {
+            val hint = if (prefs.economyMode) uiRes.getString(
+                if (prefs.economyPlannerProvider == null) R.string.hybrid_local_only_notice else R.string.hybrid_connect_planner_notice
+            ) else when (prefs.provider) {
                 "chatgpt" -> uiRes.getString(R.string.err_signin_chatgpt)
                 "gemini_flash", "gemini_live" -> uiRes.getString(R.string.err_add_gemini_key)
                 "openrouter" -> uiRes.getString(R.string.err_add_openrouter_key)
                 else -> uiRes.getString(R.string.err_add_deepseek_key)
             }
             svc.overlay.agentText(hint, 4500)
-            if (prefs.micMode == "wake" && svc.sessionOn) svc.armWakeIfEnabled()
+            if (prefs.economyMode) enterFollowUpIfSmart()
+            else if (prefs.micMode == "wake" && svc.sessionOn) svc.armWakeIfEnabled()
             return
         }
         taskJob?.cancel()
@@ -927,7 +940,7 @@ class Agent(private val svc: AgentService) {
         }
     }
 
-    private fun providerDisplayName(): String = when (prefs.provider) {
+    private fun providerDisplayName(): String = when (prefs.effectivePlannerProvider) {
         "skydive" -> "Skydive"
         "gemini_live" -> "Gemini Live"
         "openai_realtime" -> "OpenAI Realtime"
@@ -936,7 +949,7 @@ class Agent(private val svc: AgentService) {
         "deepseek" -> "DeepSeek"
         "gemini_flash" -> "Gemini Flash"
         "claude" -> "Claude"
-        else -> prefs.provider
+        else -> prefs.effectivePlannerProvider
     }
 
     private suspend fun waitForHands() {
@@ -991,7 +1004,7 @@ class Agent(private val svc: AgentService) {
         val producer = launch(Dispatchers.IO) {
             val splitter = LineSplitter()
             try {
-                p.stream(Turn(task.id, Prompt.systemPrompt(prefs.provider, prefs.languageMode, prefs.yoloMode), Prompt.turn(task, obs, n, appNote, conversation.promptBlock()), obs.image, thinking = useThinking)) { chunk ->
+                p.stream(Turn(task.id, Prompt.systemPrompt(prefs.effectivePlannerProvider, prefs.languageMode, prefs.yoloMode), Prompt.turn(task, obs, n, appNote, conversation.promptBlock()), obs.image, thinking = useThinking)) { chunk ->
                     if (tFirstText == 0L) tFirstText = SystemClock.uptimeMillis()
                     splitter.feed(chunk).forEach { lines.trySend(it) }
                 }

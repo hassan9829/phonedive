@@ -15,7 +15,7 @@ data class SessionFault(
 
     companion object {
         fun classify(provider: String, message: String): SessionFault {
-            val lower = message.lowercase(Locale.US)
+            val lower = message.lowercase(Locale.US).replace('_', ' ').replace('-', ' ')
             val (code, fix) = when {
                 "usage limit" in lower || "rate limit" in lower || "429" in lower ||
                     "quota" in lower || "credit" in lower || "402" in lower ->

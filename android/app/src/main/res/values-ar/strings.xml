@@ -503,4 +503,14 @@
     <string name="follow_banner_title">من تطوير عمر التميمي</string>
     <string name="follow_banner_desc">تابع @omartamimi.ai على إنستغرام لتحديثات PhoneDive وأدوات الذكاء الاصطناعي الجديدة.</string>
     <string name="follow_banner_cta">تابع @omartamimi.ai</string>
+    <string name="hybrid_title">توفير الحصة · محلي أولاً</string>
+    <string name="hybrid_hint">تنفذ الأوامر البسيطة بأدوات الهاتف المحلية. يتوقف الاتصال المباشر بالذكاء الاصطناعي ويستخدم التطبيق التعرف الصوتي وصوت نظام أندرويد. ترسل المهام المعقدة فقط إلى النموذج الذي تختاره. قد يتطلب التعرف الصوتي تنزيل اللغة أو اتصالاً بالإنترنت.</string>
+    <string name="hybrid_selected">المساعد المحدد (غير المباشر فقط)</string>
+    <string name="hybrid_off">أوامر محلية فقط</string>
+    <string name="hybrid_not_connected">غير متصل</string>
+    <string name="hybrid_backend">نموذج المهام المعقدة</string>
+    <string name="hybrid_backend_active">المهام المعقدة: %1$s. قد تطبق تكلفة المزود أو حدود الاشتراك.</string>
+    <string name="hybrid_local_only_notice">الأوامر المحلية متاحة. للمهام المعقدة اختر نموذجاً غير مباشر متصلاً في إعدادات توفير الحصة.</string>
+    <string name="hybrid_connect_planner_notice">النموذج المختار غير متصل. اربطه في إعدادات المساعد أو اختر نموذجاً آخر.</string>
+    <string name="hybrid_quota_notice">تم بلوغ حد استخدام Skydive. انتظر تجدد الحصة أو فعّل وضع توفير الحصة من الإعدادات.</string>
 </resources>

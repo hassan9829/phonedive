@@ -212,6 +212,8 @@ class Voice(private val context: Context, private val prefs: Prefs, private val 
         val iso = VoiceLanguages.iso639Code(mode)
         val primaryLang = if (mode == VoiceLanguages.AUTO_CODE) {
             prefs.language
+        } else if ('-' in mode) {
+            VoiceLanguages.bcp47Locale(mode, fallback = prefs.language)
         } else {
             prefs.languageList.firstOrNull { iso != null && it.startsWith(iso, ignoreCase = true) }
                 ?: VoiceLanguages.bcp47Locale(mode, fallback = prefs.language)
@@ -266,7 +268,7 @@ class Voice(private val context: Context, private val prefs: Prefs, private val 
     }
 
     private fun geminiUsable(): Boolean =
-        prefs.sttEngine == "gemini" && !prefs.geminiKey.isNullOrBlank() &&
+        !prefs.economyMode && prefs.sttEngine == "gemini" && !prefs.geminiKey.isNullOrBlank() &&
             SystemClock.elapsedRealtime() >= geminiBlockedUntil && online()
 
     private fun online(): Boolean = runCatching {

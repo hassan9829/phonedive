@@ -327,7 +327,7 @@ class AgentService : AccessibilityService(), Voice.Listener {
      * Skydive gets 30 FPS hardware WebRTC video and all other providers get ~5 ms GPU screenshots.
      */
     fun startSession(listenNow: Boolean = false, projectionIntent: Intent? = null) {
-        if (!prefs.hasActiveCredentials || (prefs.provider == "skydive" && projectionIntent == null &&
+        if (!prefs.canStartSession || (!prefs.economyMode && prefs.provider == "skydive" && projectionIntent == null &&
             pendingProjectionIntent == null && !prefs.screenshotConsent)) {
             if (sessionOn) endSession("sharing permission needed")
             val intent = Intent(this, MainActivity::class.java)
@@ -335,9 +335,8 @@ class AgentService : AccessibilityService(), Voice.Listener {
             startActivity(intent)
             return
         }
-        if (projectionIntent != null) {
-            pendingProjectionIntent = projectionIntent
-        }
+        if (prefs.economyMode) pendingProjectionIntent = null
+        else if (projectionIntent != null) pendingProjectionIntent = projectionIntent
         val withProjection = pendingProjectionIntent != null || projectionStream.isActive
         if (!sessionOn) {
             sessionId++
@@ -359,13 +358,13 @@ class AgentService : AccessibilityService(), Voice.Listener {
             apps.preload()
             TileService.requestListeningState(this, ComponentName(this, StartTile::class.java))
             L.i(TAG, "session started (provider=${prefs.provider}, micMode=${prefs.micMode}, projection=$withProjection)")
-        } else if (projectionIntent != null) {
+        } else if (!prefs.economyMode && projectionIntent != null) {
             val vsIntent = Intent(this, VoiceService::class.java)
                 .putExtra(VoiceService.EXTRA_WITH_PROJECTION, true)
             runCatching { startForegroundService(vsIntent) }
         }
         // For non-Skydive providers, start the shared 30 FPS MediaProjection ImageReader stream if granted.
-        if (prefs.provider != "skydive" && pendingProjectionIntent != null && !projectionStream.isActive) {
+        if (!prefs.economyMode && prefs.provider != "skydive" && pendingProjectionIntent != null && !projectionStream.isActive) {
             val grant = pendingProjectionIntent
             pendingProjectionIntent = null
             if (grant != null) {
@@ -384,9 +383,9 @@ class AgentService : AccessibilityService(), Voice.Listener {
                 }
             }
         }
-        if ((prefs.provider == "skydive" && prefs.skydiveSignedIn) ||
+        if (!prefs.economyMode && ((prefs.provider == "skydive" && prefs.skydiveSignedIn) ||
             (prefs.provider == "gemini_live" && !prefs.geminiKey.isNullOrBlank()) ||
-            (prefs.provider == "openai_realtime" && !prefs.openaiKey.isNullOrBlank())) {
+            (prefs.provider == "openai_realtime" && !prefs.openaiKey.isNullOrBlank()))) {
             if (agent.startLiveIfSelected()) {
                 if (listenNow) agent.liveClient?.setMicActive(true)
                 else if (prefs.micMode == "wake") armWakeIfEnabled()
@@ -432,7 +431,8 @@ class AgentService : AccessibilityService(), Voice.Listener {
             overlay.hideAnswer()
         }
         if (!sessionOn) return
-        if (prefs.provider == "skydive" && projectionStream.isActive) {
+        if (prefs.economyMode) pendingProjectionIntent = null
+        if ((prefs.economyMode || prefs.provider == "skydive") && projectionStream.isActive) {
             projectionStream.stop()
         }
         agent.stopLive()

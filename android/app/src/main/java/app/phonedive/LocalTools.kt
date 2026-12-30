@@ -52,7 +52,7 @@ object LocalTools {
     /** Returns an instant local answer if the request is math, unit conversion, world time, or device status. */
     fun answer(ctx: Context, raw: String): String? {
         val text = arabicDigitsToLatin(raw).trim()
-        val ar = when (Prefs(ctx).languageMode) {
+        val ar = when (VoiceLanguages.iso639Code(Prefs(ctx).languageMode)) {
             "ar" -> true
             "en" -> false
             else -> Words.hasArabic(raw)
@@ -69,7 +69,7 @@ object LocalTools {
 
     private fun deviceStatus(ctx: Context, res: Context, text: String, ar: Boolean): String? {
         val n = Words.norm(text)
-        if (n in setOf("battery", "battery level", "how much battery", "how much battery is left", "البطاريه", "كم البطاريه", "قديش البطاريه", "شحن البطاريه")) {
+        if (n in setOf("battery", "battery level", "how much battery", "how much battery is left", "البطاريه", "كم البطاريه", "قديش البطاريه", "شحن البطاريه", "شكد البطاريه", "شكد شحن البطاريه", "شكد بقه شحن", "شكد باقي شحن")) {
             val bm = ctx.getSystemService(BatteryManager::class.java)
             val pct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
             val intent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -80,18 +80,18 @@ object LocalTools {
                 pct,
             )
         }
-        if (n in setOf("storage", "free storage", "how much storage is left", "المساحه", "التخزين", "كم ضايل مساحه", "قديش المساحه")) {
+        if (n in setOf("storage", "free storage", "how much storage is left", "المساحه", "التخزين", "كم ضايل مساحه", "قديش المساحه", "شكد المساحه", "شكد مساحه باقيه")) {
             val st = StatFs(Environment.getDataDirectory().path)
             val freeGb = st.availableBytes / (1024.0 * 1024.0 * 1024.0)
             val totalGb = st.totalBytes / (1024.0 * 1024.0 * 1024.0)
             return res.getString(R.string.local_storage_fmt, freeGb, totalGb)
         }
-        if (n in setOf("what time is it", "time", "current time", "الساعه كم", "قديش الساعه", "كم الساعه")) {
+        if (n in setOf("what time is it", "time", "current time", "الساعه كم", "قديش الساعه", "كم الساعه", "شكد الساعه", "الساعه شكد")) {
             val now = ZonedDateTime.now()
             val t = now.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
             return res.getString(R.string.local_time_fmt, t)
         }
-        if (n in setOf("what day is it", "what is the date", "today s date", "اليوم شو", "كم التاريخ", "شو التاريخ اليوم")) {
+        if (n in setOf("what day is it", "what is the date", "today s date", "اليوم شو", "كم التاريخ", "شو التاريخ اليوم", "اليوم شنو", "شنو تاريخ اليوم")) {
             val now = ZonedDateTime.now()
             val d = now.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", if (ar) Locale.forLanguageTag("ar") else Locale.US))
             return d
@@ -102,6 +102,7 @@ object LocalTools {
     // ---- World Clock ----
 
     private val cities = mapOf(
+        "baghdad" to "Asia/Baghdad", "بغداد" to "Asia/Baghdad", "العراق" to "Asia/Baghdad",
         "amman" to "Asia/Amman", "عمان" to "Asia/Amman", "الاردن" to "Asia/Amman",
         "dubai" to "Asia/Dubai", "دبي" to "Asia/Dubai", "الامارات" to "Asia/Dubai",
         "riyadh" to "Asia/Riyadh", "الرياض" to "Asia/Riyadh", "السعوديه" to "Asia/Riyadh",
@@ -122,7 +123,7 @@ object LocalTools {
         "utc" to "UTC", "gmt" to "UTC",
     )
 
-    private val timeInRx = Regex("""^(?:what(?:'s| is) the time in|time in|كم الساعه في|قديش الساعه في|الساعه في|الوقت في)\s+(.+?)\??$""")
+    private val timeInRx = Regex("""^(?:what(?:'s| is) the time in|time in|كم الساعه في|قديش الساعه في|شكد الساعه في|شكد الساعه ب|الساعه في|الوقت في)\s+(.+?)\??$""")
 
     private fun worldTime(res: Context, text: String): String? {
         val m = timeInRx.matchEntire(Words.norm(text)) ?: return null

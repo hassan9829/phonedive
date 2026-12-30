@@ -24,3 +24,8 @@ Bundled models & SDKs:
 - [Silero VAD](https://github.com/snakers4/silero-vad) (MIT): `assets/vad/silero_vad.onnx` finds speech in the microphone audio on the phone.
 - [openWakeWord](https://github.com/dscripka/openWakeWord): `assets/wakeword/` holds the "Hey Jarvis" wake word models.
 - [WebRTC](https://webrtc.org/) (BSD-3-Clause, via `stasel/WebRTC` on iOS and `io.getstream:stream-webrtc-android` on Android): peer connection transport for the optional Skydive provider.
+
+
+## Hassan fork modifications (2026-12-31)
+
+This derivative preserves all original attribution and the GPLv3 terms. The Android local-first routing, Iraqi language/commands and quota handling modifications are maintained in [hassan9829/phonedive](https://github.com/hassan9829/phonedive). Original author: [Omar Altamimi](https://omartamimi.com), [upstream PhoneDive](https://github.com/tamtom/phonedive).

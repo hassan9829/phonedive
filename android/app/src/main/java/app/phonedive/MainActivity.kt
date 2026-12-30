@@ -124,6 +124,7 @@ class MainActivity : Activity() {
     private lateinit var outputBar: LinearLayout
     private lateinit var outputHint: TextView
     private lateinit var muteAiVoiceSwitch: Switch
+    private lateinit var economyBox: LinearLayout
     private lateinit var busyBar: LinearLayout
     private lateinit var busyHint: TextView
     private lateinit var langBar: LinearLayout
@@ -508,6 +509,8 @@ class MainActivity : Activity() {
         voiceCard.addView(busyBar, lp(bottom = 6))
         busyHint = mutedText("")
         voiceCard.addView(busyHint, lp(bottom = 14))
+        economyBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        voiceCard.addView(economyBox, lp(bottom = 14))
 
         voiceCard.addView(rowLabel(getString(R.string.label_voice_language)), lp(bottom = 6))
         langBar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -962,7 +965,7 @@ class MainActivity : Activity() {
             refresh()
             return
         }
-        if (!prefs.hasActiveCredentials) {
+        if (!prefs.canStartSession) {
             refresh()
             return
         }
@@ -1003,7 +1006,7 @@ class MainActivity : Activity() {
         }
 
     private fun launchSessionWithOptionalProjection(svc: AgentService, wantVoice: Boolean) {
-        val wantProjection = ((prefs.provider == "skydive" && prefs.skydiveSignedIn) || prefs.fastScreenCapture) &&
+        val wantProjection = !prefs.economyMode && ((prefs.provider == "skydive" && prefs.skydiveSignedIn) || prefs.fastScreenCapture) &&
             !svc.projectionStream.isActive && svc.pendingProjectionIntent == null
         if (wantProjection) {
             val mgr = getSystemService(android.media.projection.MediaProjectionManager::class.java)
@@ -1030,7 +1033,7 @@ class MainActivity : Activity() {
         if (requestCode == REQ_MEDIA_PROJECTION) {
             val request = shareRequest.finish(prefs.provider, resultCode == RESULT_OK, data != null)
             val svc = AgentService.instance
-            if (request == null || data == null || svc == null || svc.sessionOn || !prefs.hasActiveCredentials) {
+            if (request == null || data == null || svc == null || svc.sessionOn || !prefs.canStartSession) {
                 Toast.makeText(this, R.string.share_cancelled, Toast.LENGTH_LONG).show()
                 return
             }
@@ -1211,7 +1214,7 @@ class MainActivity : Activity() {
         if (RestrictedSettings.mayBlock(this@MainActivity)) add(SetupStep.BLOCK to (access || prefs.restrictedStage >= 2))
         add(SetupStep.ACCESS to access)
         if (repeatTap) add(SetupStep.TEST to false)
-        add(SetupStep.AI to prefs.hasActiveCredentials)
+        add(SetupStep.AI to prefs.canStartSession)
         if (prefs.micMode != "type") add(SetupStep.MIC to mic)
     }
 
@@ -1604,7 +1607,7 @@ class MainActivity : Activity() {
     private fun renderShortcutTip(access: Boolean, mic: Boolean) {
         shortcutTipBox.removeAllViews()
         val batteryCardShows = !isBatteryUnrestricted() && !prefs.dismissedBatteryTip
-        if (!access || !mic || !prefs.hasActiveCredentials || prefs.dismissedShortcutTip || batteryCardShows) {
+        if (!access || !mic || !prefs.canStartSession || prefs.dismissedShortcutTip || batteryCardShows) {
             shortcutTipBox.visibility = View.GONE
             return
         }
@@ -1728,7 +1731,9 @@ class MainActivity : Activity() {
     private fun renderHeroChips() {
         heroChips.removeAllViews()
         val assistant = Assistants.provider(prefs.provider)
-        heroChips.addView(chip(Assistants.currentName(prefs), assistant.icon, primary = true) { showModelSheet() },
+        heroChips.addView(chip(if (prefs.economyMode) getString(R.string.hybrid_title) else Assistants.currentName(prefs), assistant.icon, primary = true) {
+            if (prefs.economyMode) setSettingsVisible(true) else showModelSheet()
+        },
             LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(10f) })
 
         val row = LinearLayout(this).apply {
@@ -1876,6 +1881,20 @@ class MainActivity : Activity() {
             setOnClickListener { actionClick() }
         })
         cardBox.addView(btnRow)
+        if (fault.code == 65) {
+            cardBox.addView(setupLink(getString(R.string.hybrid_title)) {
+                // Explicit recovery: only local commands until the user opts into a planner.
+                prefs.economyMode = true
+                prefs.economyProvider = "off"
+                AgentService.clearFault()
+                AgentService.instance?.let { svc ->
+                    if (svc.sessionOn) svc.agent.stopTask(spoken = false)
+                    svc.applySettings()
+                }
+                refresh()
+                setSettingsVisible(true)
+            }, lp(top = 6))
+        }
         faultCardBox.addView(cardBox)
     }
 
@@ -2131,6 +2150,46 @@ class MainActivity : Activity() {
     // ---- Segmented Voice & TTS Controls ----
 
     private fun renderVoiceControls() {
+        economyBox.removeAllViews()
+        economyBox.addView(switchRow(getString(R.string.hybrid_title), prefs.economyMode) {
+            prefs.economyMode = it
+            AgentService.instance?.let { svc ->
+                if (svc.sessionOn) svc.agent.stopTask(spoken = false)
+                svc.applySettings()
+            }
+            refresh()
+        })
+        economyBox.addView(mutedText(getString(R.string.hybrid_hint)), lp(bottom = 6))
+        if (prefs.economyMode) {
+            val options = listOf(
+                "selected" to getString(R.string.hybrid_selected),
+                "off" to getString(R.string.hybrid_off),
+            ) + HybridRouting.turnBased.map { id ->
+                id to (Assistants.provider(id).title + " — " +
+                    if (prefs.hasCredentialsFor(id)) Assistants.displayName(id, Assistants.currentModel(prefs, id))
+                    else getString(R.string.hybrid_not_connected))
+            }
+            val label = options.firstOrNull { it.first == prefs.economyProvider }?.second ?: getString(R.string.hybrid_off)
+            economyBox.addView(rowLabel(getString(R.string.hybrid_backend)), lp(bottom = 6))
+            economyBox.addView(pickerField(label) {
+                AlertDialog.Builder(this, dialogTheme)
+                    .setTitle(getString(R.string.hybrid_backend))
+                    .setSingleChoiceItems(options.map { it.second }.toTypedArray(), options.indexOfFirst { it.first == prefs.economyProvider }) { d, which ->
+                        d.dismiss()
+                        prefs.economyProvider = options[which].first
+                        AgentService.instance?.let { svc ->
+                            if (svc.sessionOn) svc.agent.stopTask(spoken = false)
+                            svc.applySettings()
+                        }
+                        refresh()
+                    }
+                    .setNegativeButton(getString(R.string.btn_cancel), null)
+                    .show()
+            }, lp(bottom = 4))
+            val backend = prefs.economyPlannerProvider
+            economyBox.addView(mutedText(if (backend == null) getString(R.string.hybrid_local_only_notice)
+                else getString(R.string.hybrid_backend_active, Assistants.provider(backend).title)), lp(bottom = 4))
+        }
         micBar.removeAllViews()
         val wakeLabel = if (prefs.usesCustomWakeWord) getString(R.string.mic_wake_custom_short) else getString(R.string.mic_wake)
         listOf(

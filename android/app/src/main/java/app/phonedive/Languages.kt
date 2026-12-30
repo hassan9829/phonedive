@@ -21,6 +21,7 @@ object VoiceLanguages {
         VoiceLanguageOption("en", "English", "English", "en-US"),
         VoiceLanguageOption("auto", "Auto", "Auto", "en-US"),
         VoiceLanguageOption("ar", "العربية", "Arabic", "ar-SA"),
+        VoiceLanguageOption("ar-IQ", "العربية (العراق)", "Iraqi Arabic", "ar-IQ"),
         VoiceLanguageOption("es", "Español", "Spanish", "es-ES"),
         VoiceLanguageOption("fr", "Français", "French", "fr-FR"),
         VoiceLanguageOption("de", "Deutsch", "German", "de-DE"),
@@ -71,7 +72,7 @@ object VoiceLanguages {
         val code = normalize(raw)
         if (code == AUTO_CODE) return "Auto"
         val iso = iso639Code(code)
-        presets.firstOrNull { it.code == code || it.code == iso }?.let { return it.englishName }
+        (presets.firstOrNull { it.code == code } ?: presets.firstOrNull { it.code == iso })?.let { return it.englishName }
         val loc = Locale.forLanguageTag(code)
         val display = loc.getDisplayLanguage(Locale.ENGLISH)
         return display.takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }

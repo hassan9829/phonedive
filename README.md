@@ -34,6 +34,16 @@
 
 <img src="docs/assets/screenshots.webp" alt="Four PhoneDive screens: the iPhone home screen, the list of 8 AI options, a tap on the Dark theme switch, and the question before it deletes an alarm" width="100%" />
 
+## Hassan fork — Android 1.0.12 (2026-12-31)
+
+This is a GPLv3 derivative of **PhoneDive by Omar Altamimi** ([website](https://omartamimi.com), [original repository](https://github.com/tamtom/phonedive)). The original license, in-app About attribution and third-party notices remain intact.
+
+- In Settings → Voice, enable **Local-first mode**. Simple recognized commands, device answers, calculations and supported shortcuts are handled on the phone. Android's speech recognition and system TTS are used instead of a live AI connection; they may need language downloads or network access.
+- For complex commands, explicitly choose a connected turn-based planner (for example, Gemini Flash or OpenRouter). The local-only option never calls an AI planner. Selected live providers are not silently substituted; selecting a planner may incur that provider's usage or billing.
+- Iraqi Arabic (`ar-IQ`) is an explicit language option. Added dialect shortcuts and improved error classification for `rate_limit_exceeded`.
+- The original GPT Realtime 2.1 and Mini options remain available when Local-first mode is off; the OpenRouter catalog now includes GPT-6 Sol as a selectable model.
+- Source: [this fork](https://github.com/hassan9829/phonedive). See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).
+
 ## Highlights
 
 - **Live voice and screen.** The Live options hear you and see your screen at the same time. PhoneDive waits for each screen to settle before the next tap.

@@ -503,4 +503,14 @@
     <string name="follow_banner_title">Built by Omar Altamimi</string>
     <string name="follow_banner_desc">Follow @omartamimi.ai on Instagram for PhoneDive updates and new AI tools.</string>
     <string name="follow_banner_cta">Follow @omartamimi.ai</string>
+    <string name="hybrid_title">Local-first mode</string>
+    <string name="hybrid_hint">Simple commands use the phone's local tools. Live AI is paused; Android speech recognition and system voice are used. Complex requests go only to the planner you choose. System speech may require a downloaded language or a network connection.</string>
+    <string name="hybrid_selected">Selected assistant (turn-based only)</string>
+    <string name="hybrid_off">Local commands only</string>
+    <string name="hybrid_not_connected">Not connected</string>
+    <string name="hybrid_backend">AI for complex requests</string>
+    <string name="hybrid_backend_active">Complex requests: %1$s. Provider charges or subscription limits may apply.</string>
+    <string name="hybrid_local_only_notice">Local commands are available. Choose a connected turn-based AI in Local-first settings for complex tasks.</string>
+    <string name="hybrid_connect_planner_notice">The chosen AI is not connected. Connect it in assistant settings or use a different planner.</string>
+    <string name="hybrid_quota_notice">Skydive usage limit reached. Try again when it resets, or enable Local-first mode in Settings.</string>
 </resources>
