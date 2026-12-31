@@ -504,7 +504,7 @@
     <string name="follow_banner_desc">Follow @omartamimi.ai on Instagram for PhoneDive updates and new AI tools.</string>
     <string name="follow_banner_cta">Follow @omartamimi.ai</string>
     <string name="hybrid_title">Local-first mode</string>
-    <string name="hybrid_hint">Simple commands use the phone's local tools. Live AI is paused; Android speech recognition and system voice are used. Complex requests go only to the planner you choose. System speech may require a downloaded language or a network connection.</string>
+    <string name="hybrid_hint">Simple commands run locally on your phone. Live AI is paused; Android speech recognition and system voice are used. Complex requests go only to the planner you choose. System speech may require a downloaded language or a network connection.</string>
     <string name="hybrid_selected">Selected assistant (turn-based only)</string>
     <string name="hybrid_off">Local commands only</string>
     <string name="hybrid_not_connected">Not connected</string>
