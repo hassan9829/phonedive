@@ -17,10 +17,13 @@ android {
         applicationId = "app.phonedive"
         minSdk = 30
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.0.12-hassan"
-        // Phones only. The x86 libraries are for emulators and added more than 110 MB.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        versionCode = 15
+        versionName = "1.0.13-hassan"
+        // Use -PincludeArm32=true to also support older 32-bit phones.
+        ndk {
+            abiFilters += "arm64-v8a"
+            if (project.findProperty("includeArm32") == "true") abiFilters += "armeabi-v7a"
+        }
         buildConfigField("String", "SEED_GEMINI_KEY", "\"${localStr("phonedive.gemini.key")}\"")
         buildConfigField("String", "SEED_DEEPSEEK_KEY", "\"${localStr("phonedive.deepseek.key")}\"")
     }
