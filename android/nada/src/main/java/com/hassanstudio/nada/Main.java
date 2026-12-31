@@ -52,7 +52,7 @@ public class Main extends Activity {
   state.setText(Ear.running?Ear.status:"اضغط لتشغيل الفقاعة الصوتية");
   run.setText(Ear.running?"إيقاف الميكروفون والفقاعة":"ابدأ التحكم الصوتي");
   run.setBackground(shape(Ear.running?0xff943b58:blue,20));
-  ai.setText(Vault.prefs(this).contains("data")?"Gemini  •  المفتاح محفوظ":"ربط Gemini  ✦");
+  ai.setText(Vault.prefs(this).contains("data")?(Vault.prefs(this).getBoolean("live",true)?"Gemini 4 Live":"Gemini 3.8 Flash")+"  •  المفتاح محفوظ":"ربط Gemini  ✦");
   controlState.setText(Control.active==null?"تفعيل التحكم داخل التطبيقات":"التحكم مفعّل  •  إدارة الصلاحية");
   wave.invalidate();
  }
@@ -88,7 +88,7 @@ public class Main extends Activity {
   btn("إعدادات إمكانية الوصول",0,this::access);
   card();label("الذكاء والذاكرة",20);btn("إعدادات Gemini",0,this::setupAI);btn("ذاكرة ندا",0,this::memories);btn("اختصاراتي",0,this::saved);btn("إضافة عبارة",0,()->teach(""));
   card();label("أوامر للتجربة",20);label("وديني على اليوتيوب\nدورلي على سيارات باليوتيوب\nاضغط على زر البحث\nصعد فوگ • ارجع • ارفع الصوت",16);
-  label("ندا  0.5",14);display(false);
+  label("ندا  0.6",14);display(false);
  }
  void access(){startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}
  void persist(){getPreferences(0).edit().putBoolean("wake",wake.isChecked()).putInt("lang",language.getSelectedItemPosition()).putBoolean("follow",follow.isChecked()).putBoolean("filter",filter.isChecked()).apply();}
@@ -98,7 +98,11 @@ public class Main extends Activity {
  void setupAI(){
   boolean has=Vault.prefs(this).contains("data");
   LinearLayout old=box;box=new LinearLayout(this);box.setOrientation(1);box.setLayoutDirection(1);box.setPadding(dp(20),dp(12),dp(20),dp(14));box.setBackgroundColor(0xfff8faff);
-  label("Gemini 3.8 Flash",21);
+  label("مساعد Gemini",21);
+  RadioGroup models=new RadioGroup(this);
+  for(String model:new String[]{"Gemini 4 Live","Gemini 3.8 Flash"}){RadioButton item=new RadioButton(this);item.setText(model);item.setTextColor(ink);item.setId(View.generateViewId());item.setMinHeight(dp(46));models.addView(item);}
+  models.check(models.getChildAt(Vault.prefs(this).getBoolean("live",true)?0:1).getId());box.addView(models);
+  label("يستقبل النموذجان نص الأمر عند الحاجة، دون بث الميكروفون.",14);
   label("عند الموافقة يرسل ندا نص العبارة وحالة فتح يوتيوب فقط إلى Google. الحصة المجانية محدودة. اختر مشروعاً بدون فوترة لتجنّب الرسوم.",14);
   btn("الحصول على مفتاح من Google AI Studio ↗",blue,()->{
    try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://aistudio.google.com/api-keys")));}catch(Exception ex){Toast.makeText(this,"تعذر فتح المتصفح",1).show();}
@@ -111,8 +115,10 @@ public class Main extends Activity {
   AlertDialog dialog=builder.create();dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
   dialog.getButton(-1).setOnClickListener(v->{
    String token=k.getText().toString().trim();
+   boolean live=models.getCheckedRadioButtonId()==models.getChildAt(0).getId();
+   if(token.isEmpty()&&has){Vault.prefs(this).edit().putBoolean("live",live).apply();dialog.dismiss();refresh();return;}
    if(token.length()<20||token.startsWith("sk-")||!token.matches("[A-Za-z0-9._-]+")){k.setError("تحقق من مفتاح Google AI Studio");return;}
-   try{Vault.save(this,token);k.setText("");dialog.dismiss();refresh();Toast.makeText(this,"تم الحفظ. سيُستخدم عند الموافقة على الاستفسار",1).show();}
+   try{Vault.save(this,token);Vault.prefs(this).edit().putBoolean("live",live).apply();k.setText("");dialog.dismiss();refresh();Toast.makeText(this,"تم الحفظ. سيُستخدم عند الموافقة على الاستفسار",1).show();}
    catch(Exception ex){k.setError("تعذر تشفير المفتاح على الجهاز");}
   });
  }

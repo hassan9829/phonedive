@@ -108,7 +108,7 @@ public class Ear extends Service {
    h.postDelayed(()->{if(id==generation){show("انتهت مهلة المساعد");next();}},19000);
    new Thread(()->{
     String answer;
-    try{answer=Adviser.ask(said,key,yt);}catch(Exception e){answer="خطأ اتصال";}
+    try{answer=Adviser.ask(said,key,yt,Vault.prefs(Ear.this).getBoolean("live",true));}catch(Exception e){answer="خطأ اتصال";}
     String choice=answer;
     h.post(()->{if(id==generation){if(locked())pauseLoop();else teach(said,choice,yt);}});
    },"NadaAdvice").start();
