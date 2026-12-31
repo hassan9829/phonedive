@@ -53,6 +53,7 @@ class Commands {
  case "تليگرام":case "تلگرام":case "تلكرام":case "تليغرام":case "تيليغرام":case "تيليكرام":case "تيليجرام":case "تليكرام":case "تلغرام":case "تليجرام":case "telegram":return "org.telegram.messenger";
  case "انستغرام":case "انستا":case "انستقرام":case "instagram":return "com.instagram.android";
  case "فيسبوك":case "facebook":return "com.facebook.katana";
+ case "كاميرا":case "كامره":case "كامرة":return "com.sec.android.app.camera";
  case "تيكتوك":case "tiktok":return "com.zhiliaoapp.musically";
  case "سناب":case "سنابشات":return "com.snapchat.android";
  case "خرائط":case "خرائطكوكل":case "خرائطجوجل":case "خرائطغوغل":return "com.google.android.apps.maps";

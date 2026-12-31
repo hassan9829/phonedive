@@ -17,6 +17,11 @@ public class Ear extends Service {
  String alias=c.getSharedPreferences("shortcuts",0).getString(Commands.norm(raw),null);
  if(alias!=null)raw=alias;
  String key=Commands.action(raw);
+ if(key.isEmpty()&&ctl!=null){
+  android.view.accessibility.AccessibilityNodeInfo root=ctl.getRootInActiveWindow();
+  String query=Brain.query(raw,root!=null&&Control.YT.equals(String.valueOf(root.getPackageName())));
+  if(!query.isEmpty())key="yt:"+query;
+ }
  if(key.startsWith("yt:")||key.equals("ytButton")){
   if(key.equals("ytButton")&&ctl==null)return "فعّل خدمة ندا في إمكانية الوصول";
   Intent yt=key.startsWith("yt:")?new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.youtube.com/results").buildUpon().appendQueryParameter("search_query",key.substring(3)).build()).setPackage(Control.YT):c.getPackageManager().getLaunchIntentForPackage(Control.YT);
@@ -32,7 +37,7 @@ public class Ear extends Service {
  }
  if(!key.isEmpty())return ctl==null?"فعّل ندا من إمكانية الوصول ثم التطبيقات المثبتة":ctl.run(key,raw);
  String a=Commands.target(raw);
- if(a.isEmpty())return "ما فهمت «"+raw+"». اربطها بأمر من علّم ندا";
+ if(a.isEmpty())return "ما فهمت «"+raw+"»";
  PackageManager pm=c.getPackageManager();Intent i=null;
  String pkg=Commands.pkg(a);
  if(!pkg.isEmpty())i=pm.getLaunchIntentForPackage(pkg);
@@ -50,9 +55,68 @@ public class Ear extends Service {
  Handler h=new Handler(Looper.getMainLooper());WindowManager wm;Button bubble;SpeechRecognizer sr;boolean wake;String lang;int errors;int generation;
  public IBinder onBind(Intent i){return null;}
  void show(String m){status=m;Toast.makeText(this,m,Toast.LENGTH_SHORT).show();}
- void clear(){generation++;h.removeCallbacksAndMessages(null);if(sr!=null){sr.destroy();sr=null;}}
+ boolean follow,filter,activeLoop; CleanMic mic;
+ AlertDialog prompt;
+ boolean youtube(){
+  if(Control.active==null)return false;
+  android.view.accessibility.AccessibilityNodeInfo root=Control.active.getRootInActiveWindow();
+  return root!=null&&Control.YT.equals(String.valueOf(root.getPackageName()));
+ }
+ boolean locked(){return getSystemService(KeyguardManager.class).isDeviceLocked();}
+ void ask(String title,String msg,String yes,Runnable run){
+  clear();int id=generation;
+  prompt=new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton(yes,(d,i)->{if(id!=generation)return;prompt=null;if(locked()){pauseLoop();return;}run.run();})
+  .setNegativeButton("إلغاء",(d,i)->{if(id==generation)next();}).setOnCancelListener(d->{if(id==generation)next();}).create();
+  prompt.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+  prompt.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  prompt.show();bubble.setText("إلغاء");
+  h.postDelayed(()->{if(id==generation)next();},25000);
+ }
+ void teach(String said,String option,boolean yt){
+  if(option.isEmpty()||option.startsWith("خطأ")){
+   show(option.isEmpty()?"ما عرفت قصدك. جرّب صياغة ثانية":option+" من OpenRouter");next();return;
+  }
+  ask("هذا قصدك؟","«"+said+"»\n← "+option+"\nراح أتذكرها لهذا السياق على هاتفك.","نعم، نفّذ وتذكّر",()->{
+   if(yt!=youtube()){show("تغيّرت الشاشة. أعد الطلب");next();return;}
+   String result=execute(this,option);
+   if(result.startsWith("تم")||result.startsWith("طلبت فتح")||result.startsWith("فتح بحث")){
+    getSharedPreferences(yt?"ytMemory":"memory",0).edit().putString(Brain.norm(said),option).apply();
+   }
+   show(result);next();
+  });
+ }
+ void handle(String said){
+  if(locked()){pauseLoop();return;}
+  String norm=Commands.norm(said);
+  if(norm.matches("كافي|توقف|توقفي|اسكت|وقف الاستماع|توقف عن الاستماع|stop")){pauseLoop();return;}
+  if(norm.isEmpty()){next();return;}
+  boolean yt=youtube();
+  SharedPreferences memory=getSharedPreferences(yt?"ytMemory":"memory",0);
+  String saved=memory.getString(Brain.norm(said),null);
+  String result=execute(this,said);
+  if(!result.startsWith("ما فهمت")&&!result.startsWith("ما لقيت التطبيق")){show(result);next();return;}
+  if(Brain.blocked(said)||norm.length()<3||said.length()>140||said.matches(".*[0-9٠-٩]{4,}.*")){
+   show("ما نفّذت الأمر. جرّب صياغة أخرى");next();return;}
+  if(saved!=null&&Arrays.asList(Brain.actions).contains(saved)){show(execute(this,saved));next();return;}
+  String local=Brain.predict(said,memory.getAll());
+  if(!local.isEmpty()){teach(said,local,yt);return;}
+  String key=getSharedPreferences("advisor",0).getString("key","");
+  if(key.isEmpty()){show("ما فهمت «"+said+"». فعّل المساعد الاختياري من ندا");next();return;}
+  ask("أستعين بالذكاء الاصطناعي؟","إرسال «"+said+"» وحالة فتح يوتيوب فقط إلى OpenRouter ومزوّد النموذج المجاني؟","استفسر",()->{
+   clear();int id=generation;bubble.setText("أفكّر");
+   h.postDelayed(()->{if(id==generation){show("انتهت مهلة المساعد");next();}},19000);
+   new Thread(()->{
+    String answer;
+    try{answer=Adviser.ask(said,key,yt);}catch(Exception e){answer="خطأ اتصال";}
+    String choice=answer;
+    h.post(()->{if(id==generation){if(locked())pauseLoop();else teach(said,choice,yt);}});
+   },"NadaAdvice").start();
+  });
+ }
+ void pauseLoop(){activeLoop=false;clear();idle();if(wake&&!locked())h.postDelayed(()->listen(false),600);}
+ void clear(){generation++;if(prompt!=null){prompt.dismiss();prompt=null;}if(mic!=null){mic.close();mic=null;}h.removeCallbacksAndMessages(null);if(sr!=null){sr.destroy();sr=null;}}
  public int onStartCommand(Intent in,int flags,int id){
- clear();wake=in.getBooleanExtra("wake",false);lang=in.getStringExtra("lang");errors=0;
+ clear();activeLoop=false;follow=in.getBooleanExtra("follow",false);filter=in.getBooleanExtra("filter",false);wake=in.getBooleanExtra("wake",false);lang=in.getStringExtra("lang");errors=0;
  NotificationManager nm=getSystemService(NotificationManager.class);
  nm.createNotificationChannel(new NotificationChannel("ear","الميكروفون",NotificationManager.IMPORTANCE_LOW));
  if("stop".equals(in.getAction())){stopSelf();return START_NOT_STICKY;}
@@ -70,7 +134,7 @@ public class Ear extends Service {
  int size=(int)(76*getResources().getDisplayMetrics().density);
  WindowManager.LayoutParams p=new WindowManager.LayoutParams(size,size*2/3,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,android.graphics.PixelFormat.TRANSLUCENT);
  p.gravity=Gravity.LEFT|Gravity.TOP;p.x=32;p.y=450;
- bubble.setOnClickListener(v->{errors=0;listen(true);});
+ bubble.setOnClickListener(v->{errors=0;if(activeLoop||prompt!=null||"أفكّر".contentEquals(bubble.getText())){pauseLoop();return;}listen(true);});
  bubble.setOnTouchListener(new View.OnTouchListener(){
  float x,y;int ox,oy;boolean drag;
  public boolean onTouch(View v,MotionEvent e){
@@ -83,20 +147,25 @@ public class Ear extends Service {
  wm.addView(bubble,p);
  }
  void idle(){bubble.setText("تكلّم");status="الفقاعة جاهزة";}
- void next(){clear();idle();if(wake)h.postDelayed(()->listen(false),450);}
- void fail(String msg){clear();wake=false;idle();show(msg);}
+ void next(){clear();if(activeLoop&&!locked()){bubble.setText("متابعة");h.postDelayed(()->listen(true),450);return;}activeLoop=false;idle();if(wake&&!locked())h.postDelayed(()->listen(false),450);}
+ void fail(String msg){clear();activeLoop=false;wake=false;idle();show(msg);}
  void listen(boolean command){
- clear();final int token=generation;
+ clear();if(locked()){activeLoop=false;idle();return;}
+ boolean available=SpeechRecognizer.isOnDeviceRecognitionAvailable(this);
+ if(command&&follow&&available)activeLoop=true;
+ if(command&&follow&&!available)show("التعرّف المحلي غير متاح، اضغط لكل أمر");
+ final int token=generation;
  try{
- sr=wake?SpeechRecognizer.createOnDeviceSpeechRecognizer(this):SpeechRecognizer.createSpeechRecognizer(this);
+ sr=(wake||activeLoop)?SpeechRecognizer.createOnDeviceSpeechRecognizer(this):SpeechRecognizer.createSpeechRecognizer(this);
  sr.setRecognitionListener(new RecognitionListener(){
  public void onReadyForSpeech(Bundle b){if(token==generation)bubble.setText(command?"أسمعك":"يا مساعد");}
  public void onBeginningOfSpeech(){}public void onRmsChanged(float f){}public void onBufferReceived(byte[] b){}public void onEndOfSpeech(){}public void onPartialResults(Bundle b){}public void onEvent(int e,Bundle b){}
  public void onError(int e){
  if(token!=generation)return;
- if(e==6||e==7){if(command)show("ما سمعت أمراً");next();return;}
+ if(mic!=null&&(e==3||e==5||e==8||e==4)){filter=false;show("تعذّر العزل، رجعت للميكروفون العادي");clear();h.postDelayed(()->listen(command),500);return;}
+ if(e==6||e==7){if(command&&!activeLoop)show("ما سمعت أمراً");next();return;}
  if(e==12||e==13){fail("اللغة غير متاحة. جرّب العربية السعودية أو نزّل حزمة الصوت");return;}
- if(wake&&++errors<3){clear();h.postDelayed(()->listen(false),1800);return;}
+ if((wake||activeLoop)&&++errors<3){clear();h.postDelayed(()->listen(command),1800);return;}
  fail("توقّف التعرّف الصوتي، رمز "+e+"، اضغط للمحاولة");
  }
  public void onResults(Bundle b){
@@ -106,12 +175,16 @@ public class Ear extends Service {
  String after=Commands.wake(t);
  if(!command&&after==null){next();return;}
  if(after!=null&&after.isEmpty()){clear();bubble.setText("أسمعك");h.postDelayed(()->listen(true),180);return;}
- if(!getSystemService(KeyguardManager.class).isDeviceLocked())show(execute(Ear.this,after==null?t:t.replaceFirst("^\\s*يا\\s*مساعد[،,:.\\s]*","")));
- next();
+ handle(after==null?t:t.replaceFirst("^\\s*يا\\s*مساعد[،,:.\\s]*",""));
  }});
- Intent r=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE,lang).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,wake);
+ Intent r=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE,lang).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,wake||activeLoop);
+ if(filter){
+  CleanMic clean=new CleanMic();
+  if(clean.open(r))mic=clean;
+  else {filter=false;show("عزل الضوضاء غير متاح، استخدمت الميكروفون العادي");}
+ }
  bubble.setText(command?"أسمعك":"يا مساعد");status=command?"أسمعك":"بانتظار يا مساعد";sr.startListening(r);
- h.postDelayed(()->{if(token==generation){if(command)show("انتهت مهلة الاستماع");next();}},15000);
+ h.postDelayed(()->{if(token==generation){if(mic!=null){filter=false;show("تعذّر استقبال الصوت المعزول. رجعت للوضع العادي");}else if(command&&!activeLoop)show("انتهت مهلة الاستماع");next();}},15000);
  }catch(Exception e){fail("تعذّر تشغيل محرّك الصوت");}
  }
  public void onDestroy(){if(Control.active!=null)Control.active.cancel();clear();if(bubble!=null)wm.removeView(bubble);status="متوقف";super.onDestroy();}

@@ -23,6 +23,19 @@ assertEquals("up",Commands.action("صعد فوك"));
  assertEquals("",Commands.action("لا تفتح يوتيوب"));
  assertEquals("",Commands.target("لا تفتح يوتيوب"));
 }
+@Test public void memory(){
+ assertEquals("رحمه رياض",Brain.query("ابحث عن رحمه رياض",true));
+ assertEquals("",Brain.query("ابحث عن رحمه رياض",false));
+ assertEquals("",Brain.safe("0"));assertEquals("",Brain.safe("1;send"));assertEquals("",Brain.safe("99"));
+ java.util.HashMap<String,String> data=new java.util.HashMap<>();
+ data.put("وقت المشاهده","افتح يوتيوب");
+ assertEquals("افتح يوتيوب",Brain.predict("وقت المشاهدة هسه",data));
+ assertEquals("",Brain.predict("لا وقت المشاهدة",data));
+ assertEquals("",Brain.predict("التقط صورة",data));
+ data.put("وقت المشاهدة","افتح واتساب");
+ assertEquals("",Brain.predict("وقت المشاهدة",data));
+ for(String s:Brain.actions)assertTrue(s,!Commands.action(s).isEmpty()||!Commands.target(s).isEmpty());
+}
 @Test public void routes(){
 assertEquals("com.google.android.youtube",Commands.pkg(Commands.target(Commands.wake("يا مساعد، افتح اليوتيوب"))));
 assertEquals("com.whatsapp",Commands.pkg(Commands.target("إفتح واتس آب")));

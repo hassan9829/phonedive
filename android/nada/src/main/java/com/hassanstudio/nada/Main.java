@@ -8,7 +8,7 @@ import android.provider.Settings;
 import android.graphics.drawable.GradientDrawable;
 public class Main extends Activity {
  int dp(int a){return Math.round(a*getResources().getDisplayMetrics().density);}
- LinearLayout box; Switch wake; TextView state; Spinner language;
+ LinearLayout box; Switch wake,follow,filter; TextView state; Spinner language;
  TextView label(String s,int size){
  TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(0xff153835);v.setPadding(0,dp(10),0,dp(8));box.addView(v);return v;}
  void btn(String s,int color,Runnable r){
@@ -22,12 +22,19 @@ public class Main extends Activity {
  wake.setChecked(getPreferences(0).getBoolean("wake",false));
  label("التنبيه تجريبي ويستهلك البطارية. يستخدم التعرّف على الجهاز فقط. في وضع الضغط قد يستخدم محرّك الهاتف الإنترنت.",14);
  language=new Spinner(this);language.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"العربية العراقية","العربية السعودية","العربية المصرية"}));language.setSelection(getPreferences(0).getInt("lang",0));box.addView(language,-1,dp(52));
+ follow=toggle("متابعة الأوامر بعد أول ضغطة أو تنبيه","follow",true);
+ filter=toggle("عزل الضوضاء التجريبي","filter",false);
+ label("المتابعة تتطلب لغة مثبتة على الجهاز. قل كافي أو اضغط الفقاعة للعودة للانتظار. لإيقاف الميكروفون تماماً اضغط مطولاً. إذا لم يلتقط الصوت عطّل العزل.",15);
  btn("تشغيل الفقاعة أو تطبيق التغييرات",0xff096e64,this::start);
  btn("إيقاف الميكروفون والفقاعة",0xff38515b,()->{stopService(new Intent(this,Ear.class));state.setText("تم الإيقاف");});
  label("التحكم داخل التطبيقات",21);
  label("تسمح خدمة إمكانية الوصول لندا بقراءة عناصر الشاشة والضغط والتمرير والكتابة عند طلبك. تتم المعالجة داخل الهاتف. تقدر تعطلها بأي وقت من الإعدادات.",15);
  btn("إعدادات إمكانية الوصول",0xff38515b,()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
- label("علّم ندا",22);
+ label("فهم العبارات الجديدة",22);
+ label("يحاول ندا فهم كلامك من الأمثلة التي أكّدتها. إذا احتاج مساعدة يسألك قبل مشاركة نص العبارة وحالة يوتيوب مع OpenRouter. لا يرسل صور الشاشة. يتم حفظ المفتاح في بيانات التطبيق الخاصة.",15);
+ btn("إعداد مفتاح OpenRouter المجاني",0xff096e64,this::setupAI);
+ btn("ذاكرة ندا",0xff38515b,this::memories);
+ label("الاختصارات اليدوية الاختيارية",20);
  label("ربط عبارة من عندك بأمر مدعوم على هذا الهاتف. مثلاً «وقت المشاهدة» تفتح يوتيوب. لا تخزّن معلومات حساسة.",15);
  btn("إضافة عبارة أو تعديلها",0xff096e64,()->teach(""));
  btn("عباراتي المحفوظة",0xff38515b,this::saved);
@@ -36,6 +43,24 @@ public class Main extends Activity {
  label("وديني على اليوتيوب • دورلي على سيارات باليوتيوب • صعد فوگ • وطي الصوت شوي",16);
  EditText e=new EditText(this);e.setHint("اكتب أمراً لتجربته");box.addView(e);
  btn("تنفيذ مكتوب",0xff096e64,()->state.setText(Ear.execute(this,e.getText().toString())));
+ }
+ Switch toggle(String title,String name,boolean def){
+ Switch sw=new Switch(this);sw.setText(title);sw.setTextSize(16);sw.setMinHeight(dp(52));sw.setChecked(getPreferences(0).getBoolean(name,def));box.addView(sw);return sw;
+ }
+ void setupAI(){
+ SharedPreferences sp=getSharedPreferences("advisor",0);
+ EditText key=new EditText(this);key.setHint("sk-or-…");key.setInputType(129);key.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+ AlertDialog dialog=new AlertDialog.Builder(this).setTitle(sp.contains("key")?"المفتاح محفوظ":"المساعدة اختيارية").setMessage("الطلبات تستخدم openrouter/free ضمن حدوده. أدخل مفتاحاً جديداً للحفظ.").setView(key)
+ .setPositiveButton("حفظ",(d,i)->{String k=key.getText().toString().trim();if(k.startsWith("sk-or-")&&k.length()>20){sp.edit().putString("key",k).apply();Toast.makeText(this,"تم الحفظ",0).show();}else Toast.makeText(this,"تحقق من المفتاح",1).show();})
+ .setNeutralButton("إزالة المفتاح",(d,i)->sp.edit().clear().apply()).setNegativeButton("إلغاء",null).create();
+ dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+ }
+ void memories(){
+ java.util.ArrayList<String> labels=new java.util.ArrayList<>(),names=new java.util.ArrayList<>(),keys=new java.util.ArrayList<>();
+ for(String name:new String[]{"memory","ytMemory"})for(java.util.Map.Entry<String,?> e:getSharedPreferences(name,0).getAll().entrySet()){
+ labels.add((name.equals("ytMemory")?"يوتيوب • ":"عام • ")+e.getKey()+" ← "+e.getValue());names.add(name);keys.add(e.getKey());}
+ if(labels.isEmpty()){Toast.makeText(this,"ستظهر هنا العبارات بعد تأكيدها",0).show();return;}
+ new AlertDialog.Builder(this).setTitle("اختر عبارة لنسيانها").setItems(labels.toArray(new String[0]),(d,i)->new AlertDialog.Builder(this).setMessage(labels.get(i)).setPositiveButton("نسيان",(b,k)->getSharedPreferences(names.get(i),0).edit().remove(keys.get(i)).apply()).setNegativeButton("إلغاء",null).show()).setNegativeButton("إغلاق",null).show();
  }
  void saved(){
  String[] keys=getSharedPreferences("shortcuts",0).getAll().keySet().toArray(new String[0]);
@@ -65,8 +90,8 @@ public class Main extends Activity {
  void start(){
  if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0){requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{"android.permission.RECORD_AUDIO","android.permission.POST_NOTIFICATIONS"}:new String[]{"android.permission.RECORD_AUDIO"},1);return;}
  if(!Settings.canDrawOverlays(this)){Toast.makeText(this,"اسمح لندا بالظهور فوق التطبيقات ثم ارجع واضغط تشغيل",1).show();startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+getPackageName())));return;}
- int i=language.getSelectedItemPosition();getPreferences(0).edit().putBoolean("wake",wake.isChecked()).putInt("lang",i).apply();
- startForegroundService(new Intent(this,Ear.class).putExtra("wake",wake.isChecked()).putExtra("lang",new String[]{"ar-IQ","ar-SA","ar-EG"}[i]));
+ int i=language.getSelectedItemPosition();getPreferences(0).edit().putBoolean("wake",wake.isChecked()).putInt("lang",i).putBoolean("follow",follow.isChecked()).putBoolean("filter",filter.isChecked()).apply();
+ startForegroundService(new Intent(this,Ear.class).putExtra("follow",follow.isChecked()).putExtra("filter",filter.isChecked()).putExtra("wake",wake.isChecked()).putExtra("lang",new String[]{"ar-IQ","ar-SA","ar-EG"}[i]));
  state.setText("اضغط الفقاعة للتحدث");
  }
  public void onRequestPermissionsResult(int code,String[] p,int[] results){super.onRequestPermissionsResult(code,p,results);if(results.length>0&&results[0]==0)start();else state.setText("يلزم إذن الميكروفون");}
