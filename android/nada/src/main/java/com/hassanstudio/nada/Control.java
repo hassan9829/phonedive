@@ -85,7 +85,7 @@ public class Control extends AccessibilityService {
      if(!pkg.equals(YT)||!String.valueOf(n.getViewIdResourceName()).contains("search"))return "نفّذ البحث يدوياً";
      return n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())?"تم البحث":"اضغط بحث من لوحة المفاتيح";
     }
-    String value=raw.trim().replaceFirst("(?iu)^(?:[اأإ]كتب لي|[اأإ]كتبلي|[اأإ]كتبي?|type)\\s+","").trim();
+    String value=raw.trim().replaceFirst("(?iu)^.*?(?:[اأإ]كتب لي|[اأإ]كتبلي|[اأإ]كتبي?|type)\\s+","").trim();
     if(value.isEmpty()||value.equals(raw.trim()))return "قل اكتب ثم النص";
     if(!n.isShowingHintText()&&n.getText()!=null&&n.getText().length()>0)return "الحقل فيه نص. فرّغه أولاً";
     Bundle data=new Bundle();data.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value);

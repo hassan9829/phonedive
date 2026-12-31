@@ -27,11 +27,39 @@ public class Main extends Activity {
  label("التحكم داخل التطبيقات",21);
  label("تسمح خدمة إمكانية الوصول لندا بقراءة عناصر الشاشة والضغط والتمرير والكتابة عند طلبك. تتم المعالجة داخل الهاتف. تقدر تعطلها بأي وقت من الإعدادات.",15);
  btn("إعدادات إمكانية الوصول",0xff38515b,()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+ label("علّم ندا",22);
+ label("ربط عبارة من عندك بأمر مدعوم على هذا الهاتف. مثلاً «وقت المشاهدة» تفتح يوتيوب. لا تخزّن معلومات حساسة.",15);
+ btn("إضافة عبارة أو تعديلها",0xff096e64,()->teach(""));
+ btn("عباراتي المحفوظة",0xff38515b,this::saved);
  label("جرّب بالصوت",21);
  label("افتح يوتيوب واضغط على زر البحث\nابحث في يوتيوب عن أخبار السيارات\nاكتب صباح الخير • انزل • اصعد فوك\nارجع • الشاشة الرئيسية • ارفع الصوت",17);
- label("جرّب «افتح يوتيوب» أو «يا مساعد افتح واتساب»",16);
+ label("وديني على اليوتيوب • دورلي على سيارات باليوتيوب • صعد فوگ • وطي الصوت شوي",16);
  EditText e=new EditText(this);e.setHint("اكتب أمراً لتجربته");box.addView(e);
  btn("تنفيذ مكتوب",0xff096e64,()->state.setText(Ear.execute(this,e.getText().toString())));
+ }
+ void saved(){
+ String[] keys=getSharedPreferences("shortcuts",0).getAll().keySet().toArray(new String[0]);
+ java.util.Arrays.sort(keys);
+ if(keys.length==0){Toast.makeText(this,"ما عندك عبارات محفوظة بعد",0).show();return;}
+ new AlertDialog.Builder(this).setTitle("اختر عبارة لتعديلها أو حذفها").setItems(keys,(d,i)->teach(keys[i])).setNegativeButton("إغلاق",null).show();
+ }
+ void teach(String old){
+ SharedPreferences sp=getSharedPreferences("shortcuts",0);
+ LinearLayout form=new LinearLayout(this);form.setOrientation(1);form.setPadding(dp(24),dp(12),dp(24),0);form.setLayoutDirection(1);
+ EditText phrase=new EditText(this),command=new EditText(this);
+ phrase.setHint("عبارتي، مثلاً وقت المشاهدة");phrase.setText(old);form.addView(phrase);
+ command.setHint("الأمر المدعوم، مثلاً افتح يوتيوب");command.setText(sp.getString(old,""));form.addView(command);
+ AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("علّم ندا").setView(form).setPositiveButton("حفظ",null).setNegativeButton("إلغاء",null);
+ if(!old.isEmpty())builder.setNeutralButton("حذف",(d,i)->sp.edit().remove(old).apply());
+ AlertDialog dialog=builder.create();dialog.show();
+ dialog.getButton(-1).setOnClickListener(v->{
+ String key=Commands.norm(phrase.getText().toString()),to=command.getText().toString().trim();
+ if(key.length()<2||Commands.wake(key)!=null){phrase.setError("اكتب عبارتك بدون يا مساعد");return;}
+ if(!key.equals(old)&&sp.contains(key)){phrase.setError("العبارة محفوظة، عدّلها من عباراتي");return;}
+ if(Commands.action(to).isEmpty()&&Commands.target(to).isEmpty()){command.setError("اختر أمراً معروفاً مثل افتح يوتيوب أو ارفع الصوت");return;}
+ SharedPreferences.Editor editor=sp.edit();if(!old.isEmpty())editor.remove(old);
+ editor.putString(key,to).apply();dialog.dismiss();Toast.makeText(this,"تم حفظ العبارة",0).show();
+ });
  }
  protected void onResume(){super.onResume();state.setText(Ear.status+"  •  التحكم "+(Control.active==null?"غير مفعّل":"مفعّل"));}
  void start(){

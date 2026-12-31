@@ -14,6 +14,8 @@ public class Ear extends Service {
  if(c.getSystemService(KeyguardManager.class).isDeviceLocked())return "افتح قفل الهاتف";
  Control ctl=Control.active;
  if(ctl!=null)ctl.cancel();
+ String alias=c.getSharedPreferences("shortcuts",0).getString(Commands.norm(raw),null);
+ if(alias!=null)raw=alias;
  String key=Commands.action(raw);
  if(key.startsWith("yt:")||key.equals("ytButton")){
   if(key.equals("ytButton")&&ctl==null)return "فعّل خدمة ندا في إمكانية الوصول";
@@ -30,13 +32,13 @@ public class Ear extends Service {
  }
  if(!key.isEmpty())return ctl==null?"فعّل ندا من إمكانية الوصول ثم التطبيقات المثبتة":ctl.run(key,raw);
  String a=Commands.target(raw);
- if(a.isEmpty())return "ما فهمت الأمر. جرّب افتح يوتيوب";
+ if(a.isEmpty())return "ما فهمت «"+raw+"». اربطها بأمر من علّم ندا";
  PackageManager pm=c.getPackageManager();Intent i=null;
  String pkg=Commands.pkg(a);
  if(!pkg.isEmpty())i=pm.getLaunchIntentForPackage(pkg);
  else if(a.equals("اعدادات"))i=new Intent(android.provider.Settings.ACTION_SETTINGS);
  else if(a.equals("حاسبه")||a.equals("حاسبة"))i=Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,Intent.CATEGORY_APP_CALCULATOR);
- else {
+ if(i==null){
  for(ResolveInfo r:pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)){
  if(Commands.norm(r.loadLabel(pm).toString()).replace(" ","").replaceFirst("^ال","").equals(a)){
  if(i!=null)return "أكثر من تطبيق بنفس الاسم";
