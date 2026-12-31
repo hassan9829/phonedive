@@ -9,6 +9,7 @@ import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 import java.util.*;
 public class Ear extends Service {
+ static Ear current;
  static boolean running=false;
  static String status="متوقف";
  static String execute(Context c,String raw){
@@ -17,6 +18,9 @@ public class Ear extends Service {
  if(ctl!=null)ctl.cancel();
  String alias=c.getSharedPreferences("shortcuts",0).getString(Commands.norm(raw),null);
  if(alias!=null)raw=alias;
+ return perform(c,raw);
+ }
+ static String perform(Context c,String raw){
  String key=Commands.action(raw);
  if(key.isEmpty()&&ctl!=null){
   android.view.accessibility.AccessibilityNodeInfo root=ctl.getRootInActiveWindow();
@@ -53,7 +57,7 @@ public class Ear extends Service {
  if(i==null)return "ما لقيت التطبيق: "+a;
  try{c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return "طلبت فتح "+a;}catch(Exception ex){return "تعذّر الفتح: "+a;}
  }
- Handler h=new Handler(Looper.getMainLooper());WindowManager wm;Orb bubble;SpeechRecognizer sr;boolean wake;String lang;int errors;int generation;
+ Handler h=new Handler(Looper.getMainLooper());WindowManager wm;Orb bubble;SpeechRecognizer sr;boolean wake;String lang;int errors;volatile int generation;
  public IBinder onBind(Intent i){return null;}
  void show(String m){status=m;Toast.makeText(this,m,Toast.LENGTH_SHORT).show();}
  boolean follow,filter,activeLoop,systemSpeech;
@@ -107,11 +111,17 @@ public class Ear extends Service {
   boolean yt=youtube();
   SharedPreferences memory=getSharedPreferences(yt?"ytMemory":"memory",0);
   String saved=memory.getString(Brain.norm(said),null);
+  if(!Brain.blocked(said)&&said.length()<=220){
+   String direct=Plan.validate(said,Plan.shortcut(said,yt));
+   if(!direct.isEmpty()){new Steps(this,direct,"",false).run();return;}
+   if(ModelStore.active(this)&&Plan.compound(said)){planLocal(said,yt);return;}
+  }
   String result=execute(this,said);
   if(!result.startsWith("ما فهمت")&&!result.startsWith("ما لقيت التطبيق")){show(result);next();return;}
   if(Brain.blocked(said)||said.matches("(?i).*(https?://|@|api.key|sk-|AIza|رمز|كلمه المرور|كلمة المرور|رقم بطاق).*")||norm.length()<3||said.length()>140||said.matches(".*[0-9٠-٩]{4,}.*")){
    show("ما نفّذت الأمر. جرّب صياغة أخرى");next();return;}
   if(saved!=null&&Arrays.asList(Brain.actions).contains(saved)){show(execute(this,saved));next();return;}
+  if(ModelStore.active(this)){planLocal(said,yt);return;}
   String local=Brain.predict(said,memory.getAll());
   if(!local.isEmpty()){teach(said,local,yt);return;}
   String key=Vault.read(this);
@@ -127,6 +137,29 @@ public class Ear extends Service {
    },"NadaAdvice").start();
   });
  }
+ void planLocal(String said,boolean yt){
+  clear();int id=generation;String key=(yt?"yt:":"general:")+Brain.norm(said);
+  status="الوكيل المحلي يخطّط…";bubble.setText("أفكّر");
+  h.postDelayed(()->{if(id==generation){show("انتهت مهلة الوكيل");next();}},105000);
+  ModelStore.pool.execute(()->{
+   if(id!=generation)return;
+   try{
+    String cached=Experience.get(this).lookup(key);
+    String input=(yt?"YouTube visible. ":"")+"User: "+said;
+    String answer=cached!=null?cached:LocalEngine.infer(ModelStore.file(this),getCacheDir(),Plan.rules(),input);
+    String plan=Plan.validate(said,answer);
+    h.post(()->{
+     if(id!=generation)return;
+     if(locked()||!ModelStore.active(this)||yt!=youtube()){show("تغيرت الشاشة أو توقف الوكيل");next();return;}
+     if(plan.isEmpty()){show("لم أجد خطة مدعومة. لم أرسل طلبك للخارج.");next();return;}
+     Runnable go=()->{if(!locked()&&yt==youtube()&&ModelStore.active(this))new Steps(this,plan,key,cached==null).run();else next();};
+     if(cached!=null)go.run();else ask("خطة ندا على الهاتف",Plan.describe(plan),"تنفيذ",go);
+    });
+   }catch(Throwable ex){
+    h.post(()->{if(id==generation){show("تعذر تشغيل النموذج المحلي: "+ex.getClass().getSimpleName());next();}});
+   }
+  });
+ }
  void pauseLoop(){activeLoop=false;clear();idle();if(wake&&!locked())h.postDelayed(()->listen(false),600);}
  void clear(){generation++;if(prompt!=null){prompt.dismiss();prompt=null;}if(mic!=null){mic.close();mic=null;}h.removeCallbacksAndMessages(null);if(sr!=null){sr.destroy();sr=null;}}
  public int onStartCommand(Intent in,int flags,int id){
@@ -137,7 +170,7 @@ public class Ear extends Service {
  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Ear.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
  startForeground(5,new Notification.Builder(this,"ear").setSmallIcon(R.drawable.mic).setContentTitle("ندا").setContentText("اضغط هنا لإيقاف الفقاعة والميكروفون").setContentIntent(stop).setOngoing(true).build());
  if(!android.provider.Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY;}
- if(Control.active==null){stopSelf();return START_NOT_STICKY;}if(bubble==null)attach();running=true;
+ if(Control.active==null){stopSelf();return START_NOT_STICKY;}if(bubble==null)attach();running=true;current=this;
  if(wake&&!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){wake=false;show("التنبيه المحلي غير متاح. استخدم الضغط");}
  if(wake)listen(false);else idle();
  return START_NOT_STICKY;
@@ -201,5 +234,5 @@ public class Ear extends Service {
  h.postDelayed(()->{if(token==generation){if(mic!=null){filter=false;show("تعذّر استقبال الصوت المعزول. رجعت للوضع العادي");}else if(command&&!activeLoop)show("انتهت مهلة الاستماع");next();}},15000);
  }catch(Exception e){fail("تعذّر تشغيل محرّك الصوت");}
  }
- public void onDestroy(){running=false;if(Control.active!=null)Control.active.cancel();clear();if(bubble!=null)wm.removeView(bubble);status="متوقف";super.onDestroy();}
+ public void onDestroy(){current=null;running=false;ModelStore.pool.execute(()->{try{LocalEngine.unload();}catch(Throwable ignored){}});if(Control.active!=null)Control.active.cancel();clear();if(bubble!=null)wm.removeView(bubble);status="متوقف";super.onDestroy();}
 }

@@ -107,11 +107,11 @@ public class Main extends Activity {
   Button gear=new Button(this);gear.setText("الإعدادات");gear.setStateListAnimator(null);gear.setElevation(0);gear.setTextColor(ink);gear.setBackground(shape(0xccffffff,24));gear.setOnClickListener(v->display(true));row.addView(gear,dp(108),dp(48));
   wave=new Wave();home.addView(wave,-1,dp(195));
   title=label("",26);title.setGravity(Gravity.CENTER);state=label("",15);state.setGravity(Gravity.CENTER);
-  run=btn("",blue,this::primary);ai=btn("",0,this::setupAI);
+  run=btn("",blue,this::primary);agent=btn("الوكيل المحلي",0,this::manager);ai=btn("",0,this::setupAI);
   card();label("جرّب أمراً",19);
   EditText e=new EditText(this);e.setHint("مثلاً، افتح يوتيوب");e.setTextColor(ink);e.setSingleLine();e.setImeOptions(4);box.addView(e,-1,dp(54));
   TextView result=label("",15);result.setVisibility(8);
-  Runnable send=()->{String s=e.getText().toString().trim();if(!s.isEmpty()){result.setVisibility(0);result.setText(Ear.execute(this,s));}};
+  Runnable send=()->{String s=e.getText().toString().trim();if(!s.isEmpty()){result.setVisibility(0);if(ModelStore.active(this)){if(Ear.current==null)result.setText("شغّل الفقاعة أولاً لتنفيذ خطة محلية");else {result.setText("تابع التنفيذ من الفقاعة");Ear.current.handle(s);}}else result.setText(Ear.execute(this,s));}};
   e.setOnEditorActionListener((v,i,event)->{if(i==4){send.run();return true;}return false;});
   btn("تنفيذ الأمر المكتوب",0,send);
   controlState=btn("",0,this::access);
@@ -132,12 +132,57 @@ public class Main extends Activity {
  label("عند التفعيل، تُرسل العبارة غير المفهومة وحالة يوتيوب إلى Google تلقائياً أثناء الاستماع، حتى لو التقط كلاماً عابراً. ينفّذ ندا الأوامر المدعومة ويحفظ أمثلتها محلياً. أوقفه للعودة للتأكيد.",14);
  btn("إعدادات Gemini",0,this::setupAI);btn("ذاكرة ندا",0,this::memories);btn("اختصاراتي",0,this::saved);btn("إضافة عبارة",0,()->teach(""));
   card();label("أوامر للتجربة",20);label("وديني على اليوتيوب\nدورلي على سيارات باليوتيوب\nاضغط على زر البحث\nصعد فوگ • ارجع • ارفع الصوت",16);
-  label("ندا  0.7",14);checkGate();
+  label("ندا  0.8",14);checkGate();
  }
  void access(){startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}
  void persist(){getPreferences(0).edit().putBoolean("wake",wake.isChecked()).putInt("lang",language.getSelectedItemPosition()).putBoolean("follow",follow.isChecked()).putBoolean("filter",filter.isChecked()).apply();}
  Switch toggle(String title,String name,boolean def){
  Switch sw=new Switch(this);sw.setText(title);sw.setTextSize(16);sw.setMinHeight(dp(52));sw.setChecked(getPreferences(0).getBoolean(name,def));box.addView(sw);return sw;
+ }
+ TextView modelState,probe;Button download,remove,importModel,tryModel,agent;Switch enabled;
+ void manager(){
+  LinearLayout old=box;ScrollView shell=new ScrollView(this);box=new LinearLayout(this);box.setLayoutDirection(1);box.setOrientation(1);box.setPadding(dp(20),dp(16),dp(20),dp(16));shell.addView(box);
+  label("الوكيل المحلي",23);label("Gemma 4 E2B  •  LiteRT-LM",16);
+  modelState=label("",16);
+  label("بعد التثبيت تُخطّط المهام على الهاتف دون Gemini. التعرّف الصوتي والبحث على الإنترنت خدمتان منفصلتان. اترك ٥٫٦ غيغابايت فارغة مؤقتاً.",14);
+  download=btn("",blue,()->{
+   if(ModelStore.id(this)>=0){ModelStore.cancel(this);modelRefresh();return;}
+   new Panels(this).setTitle("تنزيل ٢٫٤٨ غيغابايت").setMessage("من مستودع LiteRT على Hugging Face. ارجع إلى ندا بعد التنزيل لإتمام التحقق.").setPositiveButton("واي فاي",(d,i)->ModelStore.download(this,true)).setNegativeButton("إلغاء",null).setNeutralButton("أي شبكة",(d,i)->ModelStore.download(this,false)).show();
+  });
+  importModel=btn("استيراد ملف ‎.litertlm",0,()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),97));
+  enabled=new Switch(this);enabled.setText("استخدم الوكيل المحلي");enabled.setTextSize(16);enabled.setMinHeight(dp(54));enabled.setChecked(ModelStore.active(this));box.addView(enabled);
+  enabled.setOnCheckedChangeListener((v,on)->{
+   if(!ModelStore.ready(this))return;
+   ModelStore.prefs(this).edit().putBoolean("enabled",on).apply();
+   if(!on)ModelStore.pool.execute(()->{try{LocalEngine.unload();}catch(Throwable ignored){}});
+   refresh();
+  });
+  probe=label("",15);probe.setVisibility(8);
+  tryModel=btn("اختبار النموذج دون تنفيذ",blue,()->{
+   Button b=tryModel;TextView view=probe;b.setEnabled(false);view.setVisibility(0);view.setText("جارٍ تحميل النموذج واختبار فهم عبارة ودّيني لليوتيوب…");
+   ModelStore.pool.execute(()->{
+    String note;
+    try{String test="وديني لليوتيوب";String answer=LocalEngine.infer(ModelStore.file(this),getCacheDir(),Plan.rules(),test);
+     String p=Plan.validate(test,answer);note=p.equals("1")?"نجح الاختبار • فهم فتح يوتيوب":"اشتغل النموذج لكن لم يطابق الأمر المتوقع";}
+    catch(Throwable e){note="تعذر تشغيل النموذج: "+e.getClass().getSimpleName();}
+    String done=note;runOnUiThread(()->{view.setText(done);b.setEnabled(true);});
+   });
+  });
+  btn("مسح ذاكرة الخطط المحلية",0,()->new Panels(this).setMessage("نسيان خطط الوكيل المحفوظة؟").setPositiveButton("مسح",(d,i)->ModelStore.pool.execute(()->Experience.get(this).clear())).setNegativeButton("إلغاء",null).show());
+  remove=btn("حذف ملف النموذج",0,()->new Panels(this).setMessage("حذف النموذج من الهاتف؟").setPositiveButton("حذف",(d,i)->ModelStore.remove(this)).setNegativeButton("إلغاء",null).show());
+  box=old;modelRefresh();new Panels(this).setView(shell).setNegativeButton("إغلاق",null).show();
+ }
+ protected void onActivityResult(int request,int result,Intent data){
+  super.onActivityResult(request,result,data);
+  if(request==97&&result==RESULT_OK&&data!=null&&data.getData()!=null&&!ModelStore.ready(this)&&ModelStore.id(this)<0)ModelStore.install(getApplicationContext(),data.getData(),-1);
+ }
+ void modelRefresh(){
+  String msg=ModelStore.poll(this);boolean ok=ModelStore.ready(this),busy=ModelStore.checking.get(),moving=ModelStore.id(this)>=0;
+  agent.setText(ok?(ModelStore.active(this)?"الوكيل المحلي  •  مفعّل":"الوكيل المحلي  •  متوقف"):moving||busy?msg:"تنزيل الوكيل المحلي  •  Gemma 4");
+  if(modelState==null)return;
+  modelState.setText(msg);enabled.setVisibility(ok?0:8);enabled.setChecked(ModelStore.active(this));
+  download.setVisibility(ok||busy?8:0);download.setText(moving?"إلغاء التنزيل":"تنزيل النموذج");
+  remove.setVisibility(ok&&!busy?0:8);tryModel.setVisibility(ok&&!busy?0:8);importModel.setVisibility(ok||busy||moving?8:0);
  }
  void setupAI(){
   boolean has=Vault.prefs(this).contains("data");
@@ -197,7 +242,7 @@ public class Main extends Activity {
  editor.putString(key,to).apply();dialog.dismiss();Toast.makeText(this,"تم حفظ العبارة",0).show();
  });
  }
- final Runnable sync=new Runnable(){public void run(){if(!isFinishing()){checkGate();if(Ear.running!=run.getText().toString().startsWith("إيقاف"))refresh();if(Ear.running)state.setText(Ear.status);state.postDelayed(this,900);}}};
+ final Runnable sync=new Runnable(){public void run(){if(!isFinishing()){modelRefresh();checkGate();if(Ear.running!=run.getText().toString().startsWith("إيقاف"))refresh();if(Ear.running)state.setText(Ear.status);state.postDelayed(this,900);}}};
  protected void onResume(){super.onResume();darkIcons();checkGate();refresh();state.removeCallbacks(sync);state.post(sync);}
  protected void onPause(){state.removeCallbacks(sync);super.onPause();}
  void start(){if(needed()>=0){checkGate();return;}
