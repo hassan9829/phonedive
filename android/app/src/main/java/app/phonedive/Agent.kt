@@ -348,6 +348,10 @@ class Agent(private val svc: AgentService) {
         svc.overlay.hideAnswer()
         svc.overlay.hideCommandBar()
 
+        // Route complete, unambiguous local launches without screen inspection or planning.
+        if (prefs.economyMode && !busy && reply == null && liveClient == null &&
+            openLocalDirect(trimmed)) return
+
         // 0. Zero-LLM 0ms Instant Voice Control Commands (pause, resume, quiet, talk, status, close app, split screen).
         QuickCommandMatcher.match(trimmed)?.let { qc ->
             if (handleQuickCommand(qc)) return
@@ -711,6 +715,29 @@ class Agent(private val svc: AgentService) {
     }
 
     // ---- Instant & Macro Execution ----
+
+    private val localLaunch = Regex("""^(?:افتح لي|افتحلي|افتح|شغل|فتحلي|open|launch|start)\s+(?:(?:تطبيق|برنامج)\s+)?(.+)$""")
+
+    private fun openLocalDirect(text: String): Boolean {
+        val name = localLaunch.matchEntire(Words.norm(text))?.groupValues?.get(1) ?: return false
+        val pkg = when (name.replace(" ", "").removePrefix("ال")) {
+            "واتساب", "واتس", "واتسآب", "whatsapp" -> "com.whatsapp"
+            "يوتيوب", "youtube" -> "com.google.android.youtube"
+            else -> null
+        }
+        val target = if (pkg != null) {
+            runCatching { svc.packageManager.getLaunchIntentForPackage(pkg)?.component }.getOrNull()
+                ?: svc.apps.findExact(name)?.takeIf { it.packageName == pkg }
+        } else svc.apps.findExact(name)
+        if (target == null && pkg == null) return false
+        val opened = target != null && svc.apps.launch(target)
+        svc.overlay.state(AgentState.DONE)
+        if (!opened) svc.overlay.agentText(
+            if (userArabic) "تعذّر فتح $name. تأكد أن التطبيق مثبّت ومفعّل." else "Could not open $name. Check that it is installed and enabled.", 3000)
+        else conversation.record(ConversationTurn(text, "", "open " + Observation.quote(name)))
+        enterFollowUpIfSmart()
+        return true
+    }
 
     private fun runInstant(lines: List<String>) {
         taskJob?.cancel()
