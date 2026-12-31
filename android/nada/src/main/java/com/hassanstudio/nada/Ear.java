@@ -9,6 +9,7 @@ import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 import java.util.*;
 public class Ear extends Service {
+ static boolean running=false;
  static String status="متوقف";
  static String execute(Context c,String raw){
  if(c.getSystemService(KeyguardManager.class).isDeviceLocked())return "افتح قفل الهاتف";
@@ -74,7 +75,7 @@ public class Ear extends Service {
  }
  void teach(String said,String option,boolean yt){
   if(option.isEmpty()||option.startsWith("خطأ")){
-   show(option.isEmpty()?"ما عرفت قصدك. جرّب صياغة ثانية":option+" من OpenRouter");next();return;
+   show(option.isEmpty()?"ما عرفت قصدك. جرّب صياغة ثانية":option+" من Gemini");next();return;
   }
   ask("هذا قصدك؟","«"+said+"»\n← "+option+"\nراح أتذكرها لهذا السياق على هاتفك.","نعم، نفّذ وتذكّر",()->{
    if(yt!=youtube()){show("تغيّرت الشاشة. أعد الطلب");next();return;}
@@ -100,9 +101,9 @@ public class Ear extends Service {
   if(saved!=null&&Arrays.asList(Brain.actions).contains(saved)){show(execute(this,saved));next();return;}
   String local=Brain.predict(said,memory.getAll());
   if(!local.isEmpty()){teach(said,local,yt);return;}
-  String key=getSharedPreferences("advisor",0).getString("key","");
-  if(key.isEmpty()){show("ما فهمت «"+said+"». فعّل المساعد الاختياري من ندا");next();return;}
-  ask("أستعين بالذكاء الاصطناعي؟","إرسال «"+said+"» وحالة فتح يوتيوب فقط إلى OpenRouter ومزوّد النموذج المجاني؟","استفسر",()->{
+  String key=Vault.read(this);
+  if(key.isEmpty()){show("ما فهمت «"+said+"». اربط Gemini من ندا");next();return;}
+  ask("أستعين بالذكاء الاصطناعي؟","إرسال «"+said+"» وحالة فتح يوتيوب فقط إلى Google Gemini؟","استفسر",()->{
    clear();int id=generation;bubble.setText("أفكّر");
    h.postDelayed(()->{if(id==generation){show("انتهت مهلة المساعد");next();}},19000);
    new Thread(()->{
@@ -123,14 +124,14 @@ public class Ear extends Service {
  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Ear.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
  startForeground(5,new Notification.Builder(this,"ear").setSmallIcon(R.drawable.mic).setContentTitle("ندا").setContentText("اضغط هنا لإيقاف الفقاعة والميكروفون").setContentIntent(stop).setOngoing(true).build());
  if(!android.provider.Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY;}
- if(bubble==null)attach();
+ if(bubble==null)attach();running=true;
  if(wake&&!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){wake=false;show("التنبيه المحلي غير متاح. استخدم الضغط");}
  if(wake)listen(false);else idle();
  return START_NOT_STICKY;
  }
  void attach(){
  wm=getSystemService(WindowManager.class);bubble=new Button(this);bubble.setTextColor(-1);bubble.setTextSize(14);bubble.setPadding(0,0,0,0);
- GradientDrawable bg=new GradientDrawable();bg.setColor(0xff096e64);bg.setCornerRadius(120);bubble.setBackground(bg);
+ GradientDrawable bg=new GradientDrawable();bg.setColor(0xff3e47b8);bg.setCornerRadius(120);bubble.setBackground(bg);
  int size=(int)(76*getResources().getDisplayMetrics().density);
  WindowManager.LayoutParams p=new WindowManager.LayoutParams(size,size*2/3,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,android.graphics.PixelFormat.TRANSLUCENT);
  p.gravity=Gravity.LEFT|Gravity.TOP;p.x=32;p.y=450;
@@ -187,5 +188,5 @@ public class Ear extends Service {
  h.postDelayed(()->{if(token==generation){if(mic!=null){filter=false;show("تعذّر استقبال الصوت المعزول. رجعت للوضع العادي");}else if(command&&!activeLoop)show("انتهت مهلة الاستماع");next();}},15000);
  }catch(Exception e){fail("تعذّر تشغيل محرّك الصوت");}
  }
- public void onDestroy(){if(Control.active!=null)Control.active.cancel();clear();if(bubble!=null)wm.removeView(bubble);status="متوقف";super.onDestroy();}
+ public void onDestroy(){running=false;if(Control.active!=null)Control.active.cancel();clear();if(bubble!=null)wm.removeView(bubble);status="متوقف";super.onDestroy();}
 }
