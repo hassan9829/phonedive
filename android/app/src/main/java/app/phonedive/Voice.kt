@@ -210,7 +210,12 @@ class Voice(private val context: Context, private val prefs: Prefs, private val 
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         val mode = prefs.languageMode
         val iso = VoiceLanguages.iso639Code(mode)
-        val primaryLang = if (mode == VoiceLanguages.AUTO_CODE) {
+        // In local-first sessions Auto follows the Arabic UI instead of the English-first legacy list.
+        val localArabic = prefs.economyMode && (iso == "ar" ||
+            (mode == VoiceLanguages.AUTO_CODE && prefs.appLanguage == Strings.LANG_AR))
+        val primaryLang = if (localArabic && (mode == VoiceLanguages.AUTO_CODE || mode == "ar")) {
+            "ar-IQ"
+        } else if (mode == VoiceLanguages.AUTO_CODE) {
             prefs.language
         } else if ('-' in mode) {
             VoiceLanguages.bcp47Locale(mode, fallback = prefs.language)
@@ -223,9 +228,8 @@ class Voice(private val context: Context, private val prefs: Prefs, private val 
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, onDevice)
         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-        // Enable natural Arabic-English mixed speech detection in both Auto and Arabic modes
-        // so code-switched commands ("افتح YouTube وابحث عن Lo-fi") preserve English app/tech terms cleanly (Action #2).
-        if (mode == VoiceLanguages.AUTO_CODE || iso == "ar") {
+        // Do not let automatic English switching override local Arabic commands.
+        if (!localArabic && (mode == VoiceLanguages.AUTO_CODE || iso == "ar")) {
             val langs = ArrayList<String>().apply {
                 add(primaryLang)
                 for (l in prefs.languageList) if (none { it.equals(l, ignoreCase = true) }) add(l)
