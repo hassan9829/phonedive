@@ -1,0 +1,40 @@
+package com.hassanstudio.nada;
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import android.provider.Settings;
+import android.graphics.drawable.GradientDrawable;
+public class Main extends Activity {
+ int dp(int a){return Math.round(a*getResources().getDisplayMetrics().density);}
+ LinearLayout box; Switch wake; TextView state; Spinner language;
+ TextView label(String s,int size){
+ TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(0xff153835);v.setPadding(0,dp(10),0,dp(8));box.addView(v);return v;}
+ void btn(String s,int color,Runnable r){
+ Button b=new Button(this);b.setText(s);b.setTextSize(17);b.setTextColor(-1);GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(18));b.setBackground(d);b.setOnClickListener(v->r.run());LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,dp(55));l.topMargin=dp(12);box.addView(b,l);}
+ protected void onCreate(Bundle b){super.onCreate(b);
+ ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xfff1f8f5);box=new LinearLayout(this);box.setOrientation(1);box.setLayoutDirection(1);box.setPadding(dp(24),dp(50),dp(24),dp(60));scroll.addView(box);setContentView(scroll);
+ ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.mic);box.addView(icon,dp(68),dp(68));
+ label("ندا",36);state=label("",16);
+ label("اضغط الفقاعة وتكلّم، واسحبها لتغيير مكانها. ضغطة مطوّلة توقف الخدمة.",16);
+ wake=new Switch(this);wake.setText("الاستماع لعبارة «يا مساعد»");wake.setTextSize(18);wake.setMinHeight(dp(54));box.addView(wake);
+ wake.setChecked(getPreferences(0).getBoolean("wake",false));
+ label("التنبيه تجريبي ويستهلك البطارية. يستخدم التعرّف على الجهاز فقط. في وضع الضغط قد يستخدم محرّك الهاتف الإنترنت.",14);
+ language=new Spinner(this);language.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"العربية العراقية","العربية السعودية","العربية المصرية"}));language.setSelection(getPreferences(0).getInt("lang",0));box.addView(language,-1,dp(52));
+ btn("تشغيل الفقاعة أو تطبيق التغييرات",0xff096e64,this::start);
+ btn("إيقاف الميكروفون والفقاعة",0xff38515b,()->{stopService(new Intent(this,Ear.class));state.setText("تم الإيقاف");});
+ label("جرّب «افتح يوتيوب» أو «يا مساعد افتح واتساب»",16);
+ EditText e=new EditText(this);e.setHint("اكتب أمراً لتجربته");box.addView(e);
+ btn("تنفيذ مكتوب",0xff096e64,()->state.setText(Ear.execute(this,e.getText().toString())));
+ }
+ protected void onResume(){super.onResume();state.setText(Ear.status);}
+ void start(){
+ if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0){requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{"android.permission.RECORD_AUDIO","android.permission.POST_NOTIFICATIONS"}:new String[]{"android.permission.RECORD_AUDIO"},1);return;}
+ if(!Settings.canDrawOverlays(this)){Toast.makeText(this,"اسمح لندا بالظهور فوق التطبيقات ثم ارجع واضغط تشغيل",1).show();startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+getPackageName())));return;}
+ int i=language.getSelectedItemPosition();getPreferences(0).edit().putBoolean("wake",wake.isChecked()).putInt("lang",i).apply();
+ startForegroundService(new Intent(this,Ear.class).putExtra("wake",wake.isChecked()).putExtra("lang",new String[]{"ar-IQ","ar-SA","ar-EG"}[i]));
+ state.setText("اضغط الفقاعة للتحدث");
+ }
+ public void onRequestPermissionsResult(int code,String[] p,int[] results){super.onRequestPermissionsResult(code,p,results);if(results.length>0&&results[0]==0)start();else state.setText("يلزم إذن الميكروفون");}
+}
