@@ -1,48 +1,71 @@
 package com.hassanstudio.nada
 
-import com.google.adk.kt.agents.*
-import com.google.adk.kt.litertlm.LiteRtLmModel
-import com.google.adk.kt.runners.InMemoryRunner
-import com.google.adk.kt.types.Content
-import com.google.adk.kt.types.Part
-import com.google.adk.kt.types.Role
-import com.google.ai.edge.litertlm.Backend
-import com.google.ai.edge.litertlm.EngineConfig
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import com.google.ai.edge.litertlm.*
 import java.io.File
 
 object LocalEngine {
-    private var current: LiteRtLmModel? = null
+    private var current: Engine? = null
+    @Volatile private var selected = ""
+    @Volatile private var mode = "auto"
+    @Volatile private var report = ""
+
+    @JvmStatic fun status(): String = report
 
     @JvmStatic @Synchronized fun unload() {
-        val old=current
-        current=null
+        val old = current
+        current = null
+        selected = ""
         old?.close()
     }
 
-    @JvmStatic @Synchronized fun infer(file:File, cache:File, rules:String, task:String):String {
+    @JvmStatic fun configure(value: String) {
+        mode = value
+    }
+
+    private fun describe(t: Throwable): String =
+        generateSequence(t) { it.cause }.take(4).joinToString(" • ") {
+            it.javaClass.simpleName + " " + it.message.orEmpty()
+                .replace(Regex("AIza[\\w-]+"), "[hidden]").take(350)
+        }
+
+    @JvmStatic @Synchronized fun infer(file: File, cache: File, rules: String, task: String): String {
         require(file.isFile)
-        val model=current ?: LiteRtLmModel.create(
-            EngineConfig(modelPath=file.absolutePath,backend=Backend.CPU(),cacheDir=cache.absolutePath),
-            name="gemma-4-E2B-it"
-        ).also { current=it }
-        val agent=LlmAgent(name="Nada",model=model,instruction=Instruction(rules))
-        val runner=InMemoryRunner(agent=agent,appName="NadaLocal")
-        return runBlocking {
-            withTimeout(90000L) {
-                var answer=""
-                runner.runAsync(userId="device",sessionId="task",
-                    newMessage=Content(role=Role.USER,parts=listOf(Part(text=task))),
-                    runConfig=RunConfig(streamingMode=StreamingMode.NONE,maxLlmCalls=1)
-                ).collect { event ->
-                    if(event.author=="Nada"){
-                        val body=event.content?.parts.orEmpty().mapNotNull { it.text }.joinToString("")
-                        if(body.isNotBlank())answer=body
-                    }
+        val choices = when (val policy = mode) {
+            "cpu", "gpu" -> listOf(policy)
+            else -> if (selected == "cpu") listOf("cpu","gpu") else listOf("gpu","cpu")
+        }
+        val errors = mutableListOf<String>()
+        for (kind in choices) {
+            var stage = "تهيئة المحرك"
+            try {
+                if (selected != kind) unload()
+                val dir = File(cache, "nada-v9-$kind")
+                check(dir.isDirectory || dir.mkdirs()) { "Cache directory unavailable" }
+                val engine = current ?: Engine(EngineConfig(
+                    modelPath = file.absolutePath,
+                    backend = if (kind == "gpu") Backend.GPU() else Backend.CPU(),
+                    maxNumTokens = 2048,
+                    cacheDir = dir.absolutePath
+                )).also {
+                    current = it
+                    it.initialize()
+                    selected = kind
                 }
-                answer.trim()
+                stage = "إنشاء المحادثة"
+                val result = engine.createConversation().use { chat ->
+                    stage = "تحليل الأمر"
+                    chat.sendMessage("$rules\nRequest: $task\nPlan:").toString().trim()
+                }
+                check(result.isNotBlank()) { "Empty response" }
+                report = kind.uppercase() + if (errors.isEmpty()) "" else "\n" + errors.joinToString("\n")
+                return result
+            } catch (e: Throwable) {
+                if (e is VirtualMachineError || e is ThreadDeath) throw e
+                errors.add(kind.uppercase() + " • " + stage + " • " + describe(e))
+                runCatching { unload() }
             }
         }
+        report = errors.joinToString("\n")
+        throw IllegalStateException(report)
     }
 }

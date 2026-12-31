@@ -17,7 +17,7 @@ final class ModelStore {
  static File file(Context c){return new File(c.getNoBackupFilesDir(),FILE);}
  static File temp(Context c){return new File(c.getNoBackupFilesDir(),"import.part");}
  static boolean ready(Context c){return file(c).length()>2000000000L;}
- static boolean active(Context c){return ready(c)&&prefs(c).getBoolean("enabled",true);}
+ static boolean active(Context c){LocalEngine.configure(prefs(c).getString("backend","auto"));return ready(c)&&prefs(c).getBoolean("enabled",true);}
  static long id(Context c){return prefs(c).getLong("download",-1);}
  static void download(Context c,boolean wifi){
   if(ready(c)||checking.get()||id(c)>=0)return;
@@ -34,9 +34,44 @@ final class ModelStore {
    prefs(c).edit().putLong("download",n).apply();message="";
   }catch(Exception e){message="تعذر بدء التنزيل. يمكنك استيراد الملف يدوياً";}
  }
+ static volatile String backup="";
+ static void exportModel(Context c,Uri uri){
+  if(!ready(c)||uri==null||!checking.compareAndSet(false,true))return;
+  backup="تحضير النسخة…";
+  pool.execute(()->{
+   try{
+    ContentResolver resolver=c.getContentResolver();
+    long size=file(c).length();
+    byte[] buf=new byte[512*1024];
+    try(InputStream in=new FileInputStream(file(c));OutputStream out=resolver.openOutputStream(uri,"wt")){
+     if(out==null)throw new IOException();
+     long count=0;int len;
+     while((len=in.read(buf))!=-1){
+      out.write(buf,0,len);count+=len;
+      backup="نسخ النموذج • "+(count*100/size)+"%";
+     }
+     out.flush();
+    }
+    MessageDigest hash=MessageDigest.getInstance("SHA-256");
+    try(InputStream in=resolver.openInputStream(uri)){
+     if(in==null)throw new IOException();
+     int len;long count=0;
+     while((len=in.read(buf))!=-1){
+      hash.update(buf,0,len);count+=len;
+      backup="التحقق من النسخة • "+(count*100/size)+"%";
+     }
+    }
+    StringBuilder digest=new StringBuilder();
+    for(byte b:hash.digest())digest.append(String.format(java.util.Locale.US,"%02x",b&255));
+    backup=HASH.equals(digest.toString())?"تم حفظ النسخة والتحقق منها ✓":"النسخة لا تطابق النموذج. لا تحذف الأصل";
+   }catch(Exception e){backup="تعذر نسخ الملف أو التحقق منه. لا تحذف الأصل. جرّب مجلد التنزيلات مع مساحة كافية";}
+   finally{checking.set(false);}
+  });
+ }
  static String poll(Context c){
+  if(ready(c)&&!backup.isEmpty())return backup;
   if(checking.get())return "جارٍ فحص الملف وتثبيته…";
-  if(ready(c))return active(c)?"النموذج مثبّت • المعالجة محلية":"النموذج مثبّت • متوقف";
+  if(ready(c))return active(c)?"النموذج مثبّت • الوكيل مفعّل":"النموذج مثبّت • متوقف";
   long n=id(c);if(n<0)return message.isEmpty()?"تنزيل واحد • ٢٫٤٨ غيغابايت":message;
   DownloadManager dm=c.getSystemService(DownloadManager.class);
   try(Cursor row=dm.query(new DownloadManager.Query().setFilterById(n))){
@@ -79,7 +114,7 @@ final class ModelStore {
  }
  static void remove(Context c){
   if(!checking.compareAndSet(false,true))return;
-  prefs(c).edit().putBoolean("enabled",false).apply();
+  backup="";prefs(c).edit().putBoolean("enabled",false).apply();
   pool.execute(()->{try{LocalEngine.unload();message=file(c).delete()?"حُذف النموذج":"تعذر الحذف";}finally{checking.set(false);}});
  }
 }

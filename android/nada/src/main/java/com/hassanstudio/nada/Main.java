@@ -139,7 +139,7 @@ public class Main extends Activity {
  Switch toggle(String title,String name,boolean def){
  Switch sw=new Switch(this);sw.setText(title);sw.setTextSize(16);sw.setMinHeight(dp(52));sw.setChecked(getPreferences(0).getBoolean(name,def));box.addView(sw);return sw;
  }
- TextView modelState,probe;Button download,remove,importModel,tryModel,agent;Switch enabled;
+ TextView modelState,probe;Button exportModel,download,remove,importModel,tryModel,agent;Switch enabled;
  void manager(){
   LinearLayout old=box;ScrollView shell=new ScrollView(this);box=new LinearLayout(this);box.setLayoutDirection(1);box.setOrientation(1);box.setPadding(dp(20),dp(16),dp(20),dp(16));shell.addView(box);
   label("الوكيل المحلي",23);label("Gemma 4 E2B  •  LiteRT-LM",16);
@@ -157,23 +157,46 @@ public class Main extends Activity {
    if(!on)ModelStore.pool.execute(()->{try{LocalEngine.unload();}catch(Throwable ignored){}});
    refresh();
   });
-  probe=label("",15);probe.setVisibility(8);
+  label("معالج النموذج • التلقائي يجرّب GPU ثم CPU",14);
+  RadioGroup processors=new RadioGroup(this);processors.setOrientation(0);
+  String[] modes={"auto","gpu","cpu"};
+  for(String m:modes){
+   RadioButton opt=new RadioButton(this);opt.setText(m.equals("auto")?"تلقائي":m.toUpperCase(java.util.Locale.ROOT));
+   opt.setTextColor(ink);opt.setId(View.generateViewId());opt.setTag(m);processors.addView(opt,new RadioGroup.LayoutParams(0,dp(52),1));
+   if(m.equals(ModelStore.prefs(this).getString("backend","auto")))processors.check(opt.getId());
+  }
+  box.addView(processors);
+  processors.setOnCheckedChangeListener((g,id)->{
+   String mode=(String)g.findViewById(id).getTag();
+   ModelStore.prefs(this).edit().putString("backend",mode).apply();
+   LocalEngine.configure(mode);
+   ModelStore.pool.execute(()->{try{LocalEngine.unload();}catch(Exception ignored){}});
+   probe.setVisibility(8);
+  });
+  probe=label(LocalEngine.status(),15);probe.setTextIsSelectable(true);probe.setVisibility(LocalEngine.status().isEmpty()?8:0);
   tryModel=btn("اختبار النموذج دون تنفيذ",blue,()->{
    Button b=tryModel;TextView view=probe;b.setEnabled(false);view.setVisibility(0);view.setText("جارٍ تحميل النموذج واختبار فهم عبارة ودّيني لليوتيوب…");
    ModelStore.pool.execute(()->{
     String note;
     try{String test="وديني لليوتيوب";String answer=LocalEngine.infer(ModelStore.file(this),getCacheDir(),Plan.rules(),test);
      String p=Plan.validate(test,answer);note=p.equals("1")?"نجح الاختبار • فهم فتح يوتيوب":"اشتغل النموذج لكن لم يطابق الأمر المتوقع";}
-    catch(Throwable e){note="تعذر تشغيل النموذج: "+e.getClass().getSimpleName();}
+    catch(Throwable e){note="تعذر تشغيل النموذج • "+e.getClass().getSimpleName();}
+    note+="\n"+LocalEngine.status();
     String done=note;runOnUiThread(()->{view.setText(done);b.setEnabled(true);});
    });
   });
   btn("مسح ذاكرة الخطط المحلية",0,()->new Panels(this).setMessage("نسيان خطط الوكيل المحفوظة؟").setPositiveButton("مسح",(d,i)->ModelStore.pool.execute(()->Experience.get(this).clear())).setNegativeButton("إلغاء",null).show());
+  exportModel=btn("تصدير نسخة من النموذج",0,()->{
+   try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,ModelStore.FILE),98);}
+   catch(ActivityNotFoundException e){Toast.makeText(this,"تعذر فتح مدير الملفات",1).show();}
+  });
+  label("النسخة تشمل النموذج فقط. اختر التنزيلات وابقَ هنا حتى يكتمل التحقق. للاستعادة اختر استيراد ملف عند عدم وجود نموذج.",14);
   remove=btn("حذف ملف النموذج",0,()->new Panels(this).setMessage("حذف النموذج من الهاتف؟").setPositiveButton("حذف",(d,i)->ModelStore.remove(this)).setNegativeButton("إلغاء",null).show());
   box=old;modelRefresh();new Panels(this).setView(shell).setNegativeButton("إغلاق",null).show();
  }
  protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==98&&result==RESULT_OK&&data!=null)ModelStore.exportModel(getApplicationContext(),data.getData());
   if(request==97&&result==RESULT_OK&&data!=null&&data.getData()!=null&&!ModelStore.ready(this)&&ModelStore.id(this)<0)ModelStore.install(getApplicationContext(),data.getData(),-1);
  }
  void modelRefresh(){
@@ -182,7 +205,7 @@ public class Main extends Activity {
   if(modelState==null)return;
   modelState.setText(msg);enabled.setVisibility(ok?0:8);enabled.setChecked(ModelStore.active(this));
   download.setVisibility(ok||busy?8:0);download.setText(moving?"إلغاء التنزيل":"تنزيل النموذج");
-  remove.setVisibility(ok&&!busy?0:8);tryModel.setVisibility(ok&&!busy?0:8);importModel.setVisibility(ok||busy||moving?8:0);
+  exportModel.setVisibility(ok&&!busy?0:8);remove.setVisibility(ok&&!busy?0:8);tryModel.setVisibility(ok&&!busy?0:8);importModel.setVisibility(ok||busy||moving?8:0);
  }
  void setupAI(){
   boolean has=Vault.prefs(this).contains("data");
