@@ -77,7 +77,7 @@ public class Main extends Activity {
   home.setVisibility(8);settings.setVisibility(8);gate.setVisibility(0);scroll.scrollTo(0,0);
   progress.setText("الخطوة "+(step+1)+" من "+(Build.VERSION.SDK_INT>=33?4:3));
   stepTitle.setText(new String[]{"التحكم داخل التطبيقات","الظهور فوق التطبيقات","الوصول للميكروفون","إشعار الاستماع"}[step]);
-  stepInfo.setText(new String[]{"افتح التطبيقات المثبّتة في إمكانية الوصول، اختر «ندا» وفعّل الخدمة ثم ارجع. تتيح قراءة عناصر الشاشة والضغط والكتابة نيابة عنك.","اختر ندا من القائمة واسمح له بعرض الفقاعة فوق التطبيقات، ثم ارجع هنا.","اختر السماح أثناء استخدام التطبيق لتشغيل الأوامر الصوتية. تستطيع إيقاف الاستماع من الفقاعة.","اسمح بإظهار إشعار ندا حتى تقدر توقف الاستماع في أي وقت."}[step]);
+  stepInfo.setText(new String[]{"افتح التطبيقات المثبّتة في إمكانية الوصول، اختر «ندا المحلي — التحكم الصوتي» وفعّل الخدمة ثم ارجع. تتيح قراءة عناصر الشاشة والضغط والكتابة نيابة عنك.","اختر ندا المحلي من القائمة واسمح له بعرض الفقاعة فوق التطبيقات، ثم ارجع هنا.","اختر السماح أثناء استخدام التطبيق لتشغيل الأوامر الصوتية. تستطيع إيقاف الاستماع من الفقاعة.","اسمح بإظهار إشعار ندا حتى تقدر توقف الاستماع في أي وقت."}[step]);
   grant.setText(new String[]{"فتح إمكانية الوصول","السماح بالظهور","طلب الميكروفون","السماح بالإشعارات"}[step]);
   if(chaining&&previous>=0&&step>previous)grant.postDelayed(()->{if(current==step&&hasWindowFocus())requestStep();},450);
  }
@@ -99,11 +99,11 @@ public class Main extends Activity {
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setLayoutDirection(1);
   root.setPadding(dp(20),dp(45),dp(20),dp(48));scroll.addView(root);setContentView(scroll);darkIcons();root.setClipToPadding(false);root.setClipChildren(false);scroll.setClipToPadding(false);
   home=column(root);settings=column(root);gate=column(root);gate.setVisibility(8);box=page=gate;
-  label("إعداد ندا",30);label("نجهّز الأذونات بالتسلسل. تقدر ترجع لهنا بعد كل خطوة.",16);
+  label("إعداد ندا المحلي",30);label("نجهّز الأذونات بالتسلسل. تقدر ترجع لهنا بعد كل خطوة.",16);
   card();progress=label("",15);stepTitle=label("",21);stepInfo=label("",16);grant=btn("",blue,this::requestStep);btn("معلومات التطبيق",0,this::details);
   box=page=home;
   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);home.addView(row,-1,-2);
-  TextView brand=new TextView(this);brand.setText("ندا");brand.setTextSize(29);brand.setTextColor(ink);brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);row.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+  TextView brand=new TextView(this);brand.setText("ندا المحلي");brand.setTextSize(29);brand.setTextColor(ink);brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);row.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setText("الإعدادات");gear.setStateListAnimator(null);gear.setElevation(0);gear.setTextColor(ink);gear.setBackground(shape(0xccffffff,24));gear.setOnClickListener(v->display(true));row.addView(gear,dp(108),dp(48));
   wave=new Wave();home.addView(wave,-1,dp(195));
   title=label("",26);title.setGravity(Gravity.CENTER);state=label("",15);state.setGravity(Gravity.CENTER);
@@ -142,7 +142,7 @@ public class Main extends Activity {
  TextView modelState,probe;Button exportModel,download,remove,importModel,tryModel,agent;Switch enabled;
  void manager(){
   LinearLayout old=box;ScrollView shell=new ScrollView(this);box=new LinearLayout(this);box.setLayoutDirection(1);box.setOrientation(1);box.setPadding(dp(20),dp(16),dp(20),dp(16));shell.addView(box);
-  label("الوكيل المحلي",23);label("Gemma 4 E2B  •  LiteRT-LM",16);
+  label("الوكيل المحلي • 0.9",23);label("Gemma 4 E2B  •  LiteRT-LM",16);
   modelState=label("",16);
   label("بعد التثبيت تُخطّط المهام على الهاتف دون Gemini. التعرّف الصوتي والبحث على الإنترنت خدمتان منفصلتان. اترك ٥٫٦ غيغابايت فارغة مؤقتاً.",14);
   download=btn("",blue,()->{

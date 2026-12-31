@@ -61,9 +61,8 @@ final class ModelStore {
       backup="التحقق من النسخة • "+(count*100/size)+"%";
      }
     }
-    StringBuilder digest=new StringBuilder();
-    for(byte b:hash.digest())digest.append(String.format(java.util.Locale.US,"%02x",b&255));
-    backup=HASH.equals(digest.toString())?"تم حفظ النسخة والتحقق منها ✓":"النسخة لا تطابق النموذج. لا تحذف الأصل";
+
+    backup=LocalPolicy.matches(hash,HASH)?"تم حفظ النسخة والتحقق منها ✓":"النسخة لا تطابق النموذج. لا تحذف الأصل";
    }catch(Exception e){backup="تعذر نسخ الملف أو التحقق منه. لا تحذف الأصل. جرّب مجلد التنزيلات مع مساحة كافية";}
    finally{checking.set(false);}
   });
@@ -99,8 +98,7 @@ final class ModelStore {
      while((len=in.read(buf))!=-1){size+=len;if(size>2700000000L)throw new SecurityException();hash.update(buf,0,len);out.write(buf,0,len);}
      out.getFD().sync();
     }
-    StringBuilder digest=new StringBuilder();for(byte b:hash.digest())digest.append(String.format(java.util.Locale.US,"%02x",b&255));
-    if(!HASH.equals(digest.toString()))throw new SecurityException();
+    if(!LocalPolicy.matches(hash,HASH))throw new SecurityException();
     if(!temp(c).renameTo(file(c)))throw new IOException();
     prefs(c).edit().putBoolean("enabled",true).apply();message="";
    }catch(SecurityException e){message="الملف لا يطابق البصمة المنشورة. لم يتم تشغيله";}

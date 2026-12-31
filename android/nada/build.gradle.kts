@@ -3,7 +3,7 @@ layout.buildDirectory.set(rootProject.layout.projectDirectory.dir("app/build"))
 android {
  namespace = "com.hassanstudio.nada"
  compileSdk = 37
- defaultConfig { applicationId = "com.hassanstudio.nada"; minSdk = 31; targetSdk = 36; versionCode = 9; versionName = "0.9"; ndk { abiFilters += "arm64-v8a" } }
+ defaultConfig { applicationId = "com.hassanstudio.nada.local"; minSdk = 31; targetSdk = 36; versionCode = 9; versionName = "0.9"; ndk { abiFilters += "arm64-v8a" } }
  packaging { resources { merges += setOf("META-INF/DEPENDENCIES","META-INF/LICENSE*","META-INF/NOTICE*","META-INF/INDEX.LIST"); pickFirsts += "META-INF/*.kotlin_module" } }
 
 }

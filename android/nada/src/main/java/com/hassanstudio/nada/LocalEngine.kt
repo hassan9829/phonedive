@@ -30,10 +30,7 @@ object LocalEngine {
 
     @JvmStatic @Synchronized fun infer(file: File, cache: File, rules: String, task: String): String {
         require(file.isFile)
-        val choices = when (val policy = mode) {
-            "cpu", "gpu" -> listOf(policy)
-            else -> if (selected == "cpu") listOf("cpu","gpu") else listOf("gpu","cpu")
-        }
+        val choices = LocalPolicy.order(mode, selected)
         val errors = mutableListOf<String>()
         for (kind in choices) {
             var stage = "تهيئة المحرك"
