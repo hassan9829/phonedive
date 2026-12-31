@@ -11,7 +11,7 @@ final class Plan {
   String n=Commands.norm(raw);
   return n.matches(".* (?:ثم|بعدها|وبعدين|بعدين|و ?(?:شغل|افتح|دوس|اضغط|ابحث|دور|ارفع|وطي|نزل|رجع|روح|سوي|صعد|اختار|اختارلي)) .*")||first(n);
  }
- static boolean first(String s){return Commands.norm(s).matches(".*(?:اول|الاولي|الاولى|الاول|first|اولى|رقم 1).*");}
+ static boolean first(String s){return Commands.norm(s).matches("(?:.* )?(?:اول|الاولي|الاولى|الاول|first|اولي|رقم 1)(?: .*|$)");}
  static String shortcut(String raw,boolean youtube){
   String n=Commands.norm(raw);
   if(!youtube&&!n.matches(".*(?:يو ?تيوب|يو ?توب|youtube).*"))return "";

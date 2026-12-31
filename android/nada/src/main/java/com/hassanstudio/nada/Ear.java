@@ -21,6 +21,8 @@ public class Ear extends Service {
  return perform(c,raw);
  }
  static String perform(Context c,String raw){
+ if(c.getSystemService(KeyguardManager.class).isDeviceLocked())return "افتح قفل الهاتف";
+ Control ctl=Control.active;
  String key=Commands.action(raw);
  if(key.isEmpty()&&ctl!=null){
   android.view.accessibility.AccessibilityNodeInfo root=ctl.getRootInActiveWindow();
@@ -111,10 +113,10 @@ public class Ear extends Service {
   boolean yt=youtube();
   SharedPreferences memory=getSharedPreferences(yt?"ytMemory":"memory",0);
   String saved=memory.getString(Brain.norm(said),null);
-  if(!Brain.blocked(said)&&said.length()<=220){
+  if(!Brain.blocked(said)&&said.length()<=220&&!Commands.norm(said).matches("^(اكتب|اكتبلي|اكتبي|type) .*")){
    String direct=Plan.validate(said,Plan.shortcut(said,yt));
    if(!direct.isEmpty()){new Steps(this,direct,"",false).run();return;}
-   if(ModelStore.active(this)&&Plan.compound(said)){planLocal(said,yt);return;}
+   if(ModelStore.active(this)&&Plan.compound(said)&&!getSharedPreferences("shortcuts",0).contains(Commands.norm(said))){planLocal(said,yt);return;}
   }
   String result=execute(this,said);
   if(!result.startsWith("ما فهمت")&&!result.startsWith("ما لقيت التطبيق")){show(result);next();return;}
@@ -153,7 +155,7 @@ public class Ear extends Service {
      if(locked()||!ModelStore.active(this)||yt!=youtube()){show("تغيرت الشاشة أو توقف الوكيل");next();return;}
      if(plan.isEmpty()){show("لم أجد خطة مدعومة. لم أرسل طلبك للخارج.");next();return;}
      Runnable go=()->{if(!locked()&&yt==youtube()&&ModelStore.active(this))new Steps(this,plan,key,cached==null).run();else next();};
-     if(cached!=null)go.run();else ask("خطة ندا على الهاتف",Plan.describe(plan),"تنفيذ",go);
+     if(cached!=null&&Vault.prefs(this).getBoolean("auto",false))go.run();else ask("خطة ندا على الهاتف",Plan.describe(plan),"تنفيذ",go);
     });
    }catch(Throwable ex){
     h.post(()->{if(id==generation){show("تعذر تشغيل النموذج المحلي: "+ex.getClass().getSimpleName());next();}});
