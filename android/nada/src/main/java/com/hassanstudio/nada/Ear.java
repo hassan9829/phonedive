@@ -53,10 +53,22 @@ public class Ear extends Service {
  if(i==null)return "ما لقيت التطبيق: "+a;
  try{c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return "طلبت فتح "+a;}catch(Exception ex){return "تعذّر الفتح: "+a;}
  }
- Handler h=new Handler(Looper.getMainLooper());WindowManager wm;Button bubble;SpeechRecognizer sr;boolean wake;String lang;int errors;int generation;
+ Handler h=new Handler(Looper.getMainLooper());WindowManager wm;Orb bubble;SpeechRecognizer sr;boolean wake;String lang;int errors;int generation;
  public IBinder onBind(Intent i){return null;}
  void show(String m){status=m;Toast.makeText(this,m,Toast.LENGTH_SHORT).show();}
- boolean follow,filter,activeLoop; CleanMic mic;
+ boolean follow,filter,activeLoop,systemSpeech;
+ String preferred;int languageIndex;
+ void fallback(boolean command){
+  String[] choices=SpeechPlan.languages(preferred);
+  if(++languageIndex>=choices.length){
+   if(systemSpeech){fail("لا يتوفر تعرّف عربي. راجع خدمة الإدخال الصوتي في الهاتف");return;}
+   systemSpeech=true;languageIndex=0;
+   if(wake){wake=false;show("تعذّر التنبيه المحلي. اضغط الفقاعة لاستخدام صوت الهاتف");}
+   if(!command){clear();idle();return;}
+   show("أستخدم محرّك الهاتف للعربية، قد يحتاج الإنترنت");
+  }
+  lang=choices[languageIndex];clear();h.postDelayed(()->listen(command),350);
+ } CleanMic mic;
  AlertDialog prompt;
  boolean youtube(){
   if(Control.active==null)return false;
@@ -65,8 +77,9 @@ public class Ear extends Service {
  }
  boolean locked(){return getSystemService(KeyguardManager.class).isDeviceLocked();}
  void ask(String title,String msg,String yes,Runnable run){
+  if(Vault.prefs(this).getBoolean("auto",false)&&!locked()){run.run();return;}
   clear();int id=generation;
-  prompt=new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton(yes,(d,i)->{if(id!=generation)return;prompt=null;if(locked()){pauseLoop();return;}run.run();})
+  prompt=new Panels(this).setTitle(title).setMessage(msg).setPositiveButton(yes,(d,i)->{if(id!=generation)return;prompt=null;if(locked()){pauseLoop();return;}run.run();})
   .setNegativeButton("إلغاء",(d,i)->{if(id==generation)next();}).setOnCancelListener(d->{if(id==generation)next();}).create();
   prompt.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
   prompt.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -78,12 +91,12 @@ public class Ear extends Service {
    show(option.isEmpty()?"ما عرفت قصدك. جرّب صياغة ثانية":option+" من Gemini");next();return;
   }
   ask("هذا قصدك؟","«"+said+"»\n← "+option+"\nراح أتذكرها لهذا السياق على هاتفك.","نعم، نفّذ وتذكّر",()->{
-   if(yt!=youtube()){show("تغيّرت الشاشة. أعد الطلب");next();return;}
+   if(locked()||!Arrays.asList(Brain.actions).contains(option)||yt!=youtube()){show("تغيّرت الشاشة. أعد الطلب");next();return;}
    String result=execute(this,option);
    if(result.startsWith("تم")||result.startsWith("طلبت فتح")||result.startsWith("فتح بحث")){
     getSharedPreferences(yt?"ytMemory":"memory",0).edit().putString(Brain.norm(said),option).apply();
    }
-   show(result);next();
+   show(option+" • "+result);next();
   });
  }
  void handle(String said){
@@ -96,7 +109,7 @@ public class Ear extends Service {
   String saved=memory.getString(Brain.norm(said),null);
   String result=execute(this,said);
   if(!result.startsWith("ما فهمت")&&!result.startsWith("ما لقيت التطبيق")){show(result);next();return;}
-  if(Brain.blocked(said)||norm.length()<3||said.length()>140||said.matches(".*[0-9٠-٩]{4,}.*")){
+  if(Brain.blocked(said)||said.matches("(?i).*(https?://|@|api.key|sk-|AIza|رمز|كلمه المرور|كلمة المرور|رقم بطاق).*")||norm.length()<3||said.length()>140||said.matches(".*[0-9٠-٩]{4,}.*")){
    show("ما نفّذت الأمر. جرّب صياغة أخرى");next();return;}
   if(saved!=null&&Arrays.asList(Brain.actions).contains(saved)){show(execute(this,saved));next();return;}
   String local=Brain.predict(said,memory.getAll());
@@ -117,23 +130,22 @@ public class Ear extends Service {
  void pauseLoop(){activeLoop=false;clear();idle();if(wake&&!locked())h.postDelayed(()->listen(false),600);}
  void clear(){generation++;if(prompt!=null){prompt.dismiss();prompt=null;}if(mic!=null){mic.close();mic=null;}h.removeCallbacksAndMessages(null);if(sr!=null){sr.destroy();sr=null;}}
  public int onStartCommand(Intent in,int flags,int id){
- clear();activeLoop=false;follow=in.getBooleanExtra("follow",false);filter=in.getBooleanExtra("filter",false);wake=in.getBooleanExtra("wake",false);lang=in.getStringExtra("lang");errors=0;
+ clear();activeLoop=false;follow=in.getBooleanExtra("follow",false);filter=in.getBooleanExtra("filter",false);wake=in.getBooleanExtra("wake",false);preferred=lang=in.getStringExtra("lang");languageIndex=0;systemSpeech=!(wake||follow)||!SpeechRecognizer.isOnDeviceRecognitionAvailable(this);errors=0;
  NotificationManager nm=getSystemService(NotificationManager.class);
  nm.createNotificationChannel(new NotificationChannel("ear","الميكروفون",NotificationManager.IMPORTANCE_LOW));
  if("stop".equals(in.getAction())){stopSelf();return START_NOT_STICKY;}
  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Ear.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
  startForeground(5,new Notification.Builder(this,"ear").setSmallIcon(R.drawable.mic).setContentTitle("ندا").setContentText("اضغط هنا لإيقاف الفقاعة والميكروفون").setContentIntent(stop).setOngoing(true).build());
  if(!android.provider.Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY;}
- if(bubble==null)attach();running=true;
+ if(Control.active==null){stopSelf();return START_NOT_STICKY;}if(bubble==null)attach();running=true;
  if(wake&&!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){wake=false;show("التنبيه المحلي غير متاح. استخدم الضغط");}
  if(wake)listen(false);else idle();
  return START_NOT_STICKY;
  }
  void attach(){
- wm=getSystemService(WindowManager.class);bubble=new Button(this);bubble.setTextColor(-1);bubble.setTextSize(14);bubble.setPadding(0,0,0,0);
- GradientDrawable bg=new GradientDrawable();bg.setColor(0xff3e47b8);bg.setCornerRadius(120);bubble.setBackground(bg);
- int size=(int)(76*getResources().getDisplayMetrics().density);
- WindowManager.LayoutParams p=new WindowManager.LayoutParams(size,size*2/3,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,android.graphics.PixelFormat.TRANSLUCENT);
+ wm=getSystemService(WindowManager.class);bubble=new Orb(this);
+ int size=(int)(66*getResources().getDisplayMetrics().density);
+ WindowManager.LayoutParams p=new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,android.graphics.PixelFormat.TRANSLUCENT);
  p.gravity=Gravity.LEFT|Gravity.TOP;p.x=32;p.y=450;
  bubble.setOnClickListener(v->{errors=0;if(activeLoop||prompt!=null||"أفكّر".contentEquals(bubble.getText())){pauseLoop();return;}listen(true);});
  bubble.setOnTouchListener(new View.OnTouchListener(){
@@ -151,21 +163,21 @@ public class Ear extends Service {
  void next(){clear();if(activeLoop&&!locked()){bubble.setText("متابعة");h.postDelayed(()->listen(true),450);return;}activeLoop=false;idle();if(wake&&!locked())h.postDelayed(()->listen(false),450);}
  void fail(String msg){clear();activeLoop=false;wake=false;idle();show(msg);}
  void listen(boolean command){
- clear();if(locked()){activeLoop=false;idle();return;}
+ clear();if(Control.active==null){stopSelf();return;}if(locked()){activeLoop=false;idle();return;}
  boolean available=SpeechRecognizer.isOnDeviceRecognitionAvailable(this);
- if(command&&follow&&available)activeLoop=true;
- if(command&&follow&&!available)show("التعرّف المحلي غير متاح، اضغط لكل أمر");
+ if(command&&follow)activeLoop=true;
+
  final int token=generation;
  try{
- sr=(wake||activeLoop)?SpeechRecognizer.createOnDeviceSpeechRecognizer(this):SpeechRecognizer.createSpeechRecognizer(this);
+ sr=!systemSpeech?SpeechRecognizer.createOnDeviceSpeechRecognizer(this):SpeechRecognizer.createSpeechRecognizer(this);
  sr.setRecognitionListener(new RecognitionListener(){
  public void onReadyForSpeech(Bundle b){if(token==generation)bubble.setText(command?"أسمعك":"يا مساعد");}
- public void onBeginningOfSpeech(){}public void onRmsChanged(float f){}public void onBufferReceived(byte[] b){}public void onEndOfSpeech(){}public void onPartialResults(Bundle b){}public void onEvent(int e,Bundle b){}
+ public void onBeginningOfSpeech(){}public void onRmsChanged(float f){if(token==generation)bubble.amplitude(f);}public void onBufferReceived(byte[] b){}public void onEndOfSpeech(){}public void onPartialResults(Bundle b){}public void onEvent(int e,Bundle b){}
  public void onError(int e){
  if(token!=generation)return;
  if(mic!=null&&(e==3||e==5||e==8||e==4)){filter=false;show("تعذّر العزل، رجعت للميكروفون العادي");clear();h.postDelayed(()->listen(command),500);return;}
  if(e==6||e==7){if(command&&!activeLoop)show("ما سمعت أمراً");next();return;}
- if(e==12||e==13){fail("اللغة غير متاحة. جرّب العربية السعودية أو نزّل حزمة الصوت");return;}
+ if(e==12||e==13){fallback(command);return;}
  if((wake||activeLoop)&&++errors<3){clear();h.postDelayed(()->listen(command),1800);return;}
  fail("توقّف التعرّف الصوتي، رمز "+e+"، اضغط للمحاولة");
  }
@@ -174,11 +186,12 @@ public class Ear extends Service {
  errors=0;ArrayList<String> list=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
  String t=list==null||list.isEmpty()?"":list.get(0);
  String after=Commands.wake(t);
+ if(!command&&after!=null&&follow)activeLoop=true;
  if(!command&&after==null){next();return;}
  if(after!=null&&after.isEmpty()){clear();bubble.setText("أسمعك");h.postDelayed(()->listen(true),180);return;}
  handle(after==null?t:t.replaceFirst("^\\s*يا\\s*مساعد[،,:.\\s]*",""));
  }});
- Intent r=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE,lang).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,wake||activeLoop);
+ Intent r=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE,lang).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,!systemSpeech);
  if(filter){
   CleanMic clean=new CleanMic();
   if(clean.open(r))mic=clean;

@@ -36,6 +36,11 @@ assertEquals("up",Commands.action("صعد فوك"));
  assertEquals("",Brain.predict("وقت المشاهدة",data));
  for(String s:Brain.actions)assertTrue(s,!Commands.action(s).isEmpty()||!Commands.target(s).isEmpty());
 }
+@Test public void speechFallback(){
+ assertArrayEquals(new String[]{"ar-IQ","ar-SA","ar-EG","ar"},SpeechPlan.languages("ar-IQ"));
+ assertArrayEquals(new String[]{"ar-SA","ar-EG","ar-IQ","ar"},SpeechPlan.languages("ar-SA"));
+ assertFalse(Arrays.asList(SpeechPlan.languages(null)).contains("en-US"));
+}
 @Test public void routes(){
 assertEquals("com.google.android.youtube",Commands.pkg(Commands.target(Commands.wake("يا مساعد، افتح اليوتيوب"))));
 assertEquals("com.whatsapp",Commands.pkg(Commands.target("إفتح واتس آب")));
