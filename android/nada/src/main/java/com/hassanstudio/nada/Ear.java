@@ -11,6 +11,24 @@ import java.util.*;
 public class Ear extends Service {
  static String status="متوقف";
  static String execute(Context c,String raw){
+ if(c.getSystemService(KeyguardManager.class).isDeviceLocked())return "افتح قفل الهاتف";
+ Control ctl=Control.active;
+ if(ctl!=null)ctl.cancel();
+ String key=Commands.action(raw);
+ if(key.startsWith("yt:")||key.equals("ytButton")){
+  if(key.equals("ytButton")&&ctl==null)return "فعّل خدمة ندا في إمكانية الوصول";
+  Intent yt=key.startsWith("yt:")?new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.youtube.com/results").buildUpon().appendQueryParameter("search_query",key.substring(3)).build()).setPackage(Control.YT):c.getPackageManager().getLaunchIntentForPackage(Control.YT);
+  if(yt==null)return "لم أجد يوتيوب";
+  try{c.startActivity(yt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}
+  catch(Exception e){return "تعذّر فتح يوتيوب";}
+  if(key.equals("ytButton"))ctl.timer.postDelayed(()->ctl.whenReady(18),250);
+  return "فتح بحث يوتيوب";
+ }
+ if(key.equals("louder")||key.equals("quieter")){
+  android.media.AudioManager audio=c.getSystemService(android.media.AudioManager.class);
+  try{audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,key.equals("louder")?1:-1,1);return "تم تعديل صوت الوسائط";}catch(Exception ex){return "تعذّر تغيير الصوت";}
+ }
+ if(!key.isEmpty())return ctl==null?"فعّل ندا من إمكانية الوصول ثم التطبيقات المثبتة":ctl.run(key,raw);
  String a=Commands.target(raw);
  if(a.isEmpty())return "ما فهمت الأمر. جرّب افتح يوتيوب";
  PackageManager pm=c.getPackageManager();Intent i=null;
@@ -86,7 +104,7 @@ public class Ear extends Service {
  String after=Commands.wake(t);
  if(!command&&after==null){next();return;}
  if(after!=null&&after.isEmpty()){clear();bubble.setText("أسمعك");h.postDelayed(()->listen(true),180);return;}
- if(!getSystemService(KeyguardManager.class).isDeviceLocked())show(t+" • "+execute(Ear.this,after==null?t:after));
+ if(!getSystemService(KeyguardManager.class).isDeviceLocked())show(execute(Ear.this,after==null?t:t.replaceFirst("^\\s*يا\\s*مساعد[،,:.\\s]*","")));
  next();
  }});
  Intent r=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE,lang).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,wake);
@@ -94,5 +112,5 @@ public class Ear extends Service {
  h.postDelayed(()->{if(token==generation){if(command)show("انتهت مهلة الاستماع");next();}},15000);
  }catch(Exception e){fail("تعذّر تشغيل محرّك الصوت");}
  }
- public void onDestroy(){clear();if(bubble!=null)wm.removeView(bubble);status="متوقف";super.onDestroy();}
+ public void onDestroy(){if(Control.active!=null)Control.active.cancel();clear();if(bubble!=null)wm.removeView(bubble);status="متوقف";super.onDestroy();}
 }

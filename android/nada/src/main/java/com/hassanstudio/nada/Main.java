@@ -24,11 +24,16 @@ public class Main extends Activity {
  language=new Spinner(this);language.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"العربية العراقية","العربية السعودية","العربية المصرية"}));language.setSelection(getPreferences(0).getInt("lang",0));box.addView(language,-1,dp(52));
  btn("تشغيل الفقاعة أو تطبيق التغييرات",0xff096e64,this::start);
  btn("إيقاف الميكروفون والفقاعة",0xff38515b,()->{stopService(new Intent(this,Ear.class));state.setText("تم الإيقاف");});
+ label("التحكم داخل التطبيقات",21);
+ label("تسمح خدمة إمكانية الوصول لندا بقراءة عناصر الشاشة والضغط والتمرير والكتابة عند طلبك. تتم المعالجة داخل الهاتف. تقدر تعطلها بأي وقت من الإعدادات.",15);
+ btn("إعدادات إمكانية الوصول",0xff38515b,()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+ label("جرّب بالصوت",21);
+ label("افتح يوتيوب واضغط على زر البحث\nابحث في يوتيوب عن أخبار السيارات\nاكتب صباح الخير • انزل • اصعد فوك\nارجع • الشاشة الرئيسية • ارفع الصوت",17);
  label("جرّب «افتح يوتيوب» أو «يا مساعد افتح واتساب»",16);
  EditText e=new EditText(this);e.setHint("اكتب أمراً لتجربته");box.addView(e);
  btn("تنفيذ مكتوب",0xff096e64,()->state.setText(Ear.execute(this,e.getText().toString())));
  }
- protected void onResume(){super.onResume();state.setText(Ear.status);}
+ protected void onResume(){super.onResume();state.setText(Ear.status+"  •  التحكم "+(Control.active==null?"غير مفعّل":"مفعّل"));}
  void start(){
  if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0){requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{"android.permission.RECORD_AUDIO","android.permission.POST_NOTIFICATIONS"}:new String[]{"android.permission.RECORD_AUDIO"},1);return;}
  if(!Settings.canDrawOverlays(this)){Toast.makeText(this,"اسمح لندا بالظهور فوق التطبيقات ثم ارجع واضغط تشغيل",1).show();startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+getPackageName())));return;}
